@@ -1,0 +1,85 @@
+<div class="search" [class.expanded]="showPanel()">
+  <app-icon class="lead" [path]="icons.search" [size]="20" />
+  <input
+    #input
+    type="search"
+    role="combobox"
+    aria-label="Rechercher une entité"
+    aria-autocomplete="list"
+    aria-controls="search-results"
+    [attr.aria-expanded]="showPanel()"
+    [attr.aria-activedescendant]="
+      showPanel() && results().length ? 'search-option-' + active() : null
+    "
+    [placeholder]="placeholder"
+    autocomplete="off"
+    spellcheck="false"
+    [value]="query()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+    (focus)="open.set(true)"
+    (blur)="open.set(false)"
+  />
+  @if (query()) {
+    <button
+      type="button"
+      class="clear"
+      aria-label="Effacer la recherche"
+      (mousedown)="$event.preventDefault()"
+      (click)="clear(input)"
+    >
+      <app-icon [path]="icons.clear" [size]="18" />
+    </button>
+  }
+
+  @if (showPanel()) {
+    <div class="panel">
+      @if (loading()) {
+        <p class="state">Recherche en cours…</p>
+      } @else if (!results().length) {
+        <p class="state">
+          Aucun résultat pour « {{ query().trim() }} ». Essayer un nom, un n° d'entreprise ou un
+          IBAN.
+        </p>
+      } @else {
+        <ul id="search-results" role="listbox" aria-label="Résultats de recherche">
+          @for (r of results(); track r.hit.id; let i = $index) {
+            <li
+              role="option"
+              [id]="'search-option-' + i"
+              [attr.aria-selected]="i === active()"
+              [class.active]="i === active()"
+              (mousedown)="$event.preventDefault()"
+              (click)="pick(r.hit)"
+              (mouseenter)="active.set(i)"
+            >
+              <span class="mini" [style.background]="r.color"
+                ><app-icon [path]="r.icon" [size]="15"
+              /></span>
+              <span class="text">
+                <span class="label">
+                  @for (part of r.parts; track $index) {
+                    @if (part.mark) {
+                      <mark>{{ part.text }}</mark>
+                    } @else {
+                      {{ part.text }}
+                    }
+                  }
+                </span>
+                <span class="sub">
+                  <span>{{ r.typeLabel }}</span>
+                  @if (r.hit.detail && r.hit.detail !== r.hit.label) {
+                    <span class="id">{{ r.hit.detail }}</span>
+                  }
+                </span>
+              </span>
+              @if (r.shown) {
+                <span class="shown">Affiché</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>

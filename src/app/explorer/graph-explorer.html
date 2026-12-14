@@ -1,0 +1,126 @@
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+      <path
+        d="M9 25 L18 9 L28 22 Z"
+        fill="none"
+        stroke="#1B2A41"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <path d="M18 9 L28 22" stroke="#E07B39" stroke-width="4" stroke-linecap="round" />
+      <circle cx="18" cy="9" r="6" fill="#2F5BEA" stroke="#fff" stroke-width="2" />
+      <circle cx="9" cy="25" r="5" fill="#2E9E6A" stroke="#fff" stroke-width="2" />
+      <circle cx="28" cy="22" r="6" fill="#D9483B" stroke="#fff" stroke-width="2" />
+    </svg>
+    <div class="brand-text">
+      <h1>Explorateur de graphe</h1>
+      <p><span>POC Cytoscape.js et Angular</span><span class="fake">Données fictives</span></p>
+    </div>
+  </div>
+
+  <app-search-box class="search" />
+
+  <nav class="actions" aria-label="Actions sur le graphe">
+    <label class="layout" title="Disposition du graphe">
+      <app-icon [path]="icons.layout" [size]="18" />
+      <select
+        [value]="service.layoutName()"
+        (change)="onLayoutChange($event)"
+        aria-label="Disposition du graphe"
+      >
+        @for (l of layouts; track l.value) {
+          <option [value]="l.value" [selected]="l.value === service.layoutName()">
+            {{ l.label }}
+          </option>
+        }
+      </select>
+    </label>
+    <button type="button" class="tool" (click)="service.runLayout()" title="Réorganiser le graphe">
+      <app-icon [path]="icons.relayout" [size]="18" />
+      <span class="txt">Réorganiser</span>
+    </button>
+    <button
+      type="button"
+      class="tool"
+      (click)="service.exportPng()"
+      title="Exporter le graphe en PNG"
+    >
+      <app-icon [path]="icons.image" [size]="18" />
+      <span class="txt">PNG</span>
+    </button>
+    <button
+      type="button"
+      class="tool"
+      (click)="service.loadInitialGraph()"
+      title="Recharger l'exemple de départ"
+    >
+      <app-icon [path]="icons.reload" [size]="18" />
+      <span class="txt">Recharger</span>
+    </button>
+  </nav>
+</header>
+
+<main class="workspace">
+  <section class="stage" aria-label="Zone du graphe">
+    <app-graph-canvas />
+
+    @if (service.loading()) {
+      <div class="progress" role="progressbar" aria-label="Chargement en cours"></div>
+    }
+
+    @if (!service.counts().nodes && !service.loading()) {
+      <div class="empty">
+        <h2>Le graphe est vide</h2>
+        <p>Rechercher une entreprise, une personne ou un IBAN pour démarrer l'exploration.</p>
+        <button type="button" class="btn" (click)="service.loadInitialGraph()">
+          Recharger l'exemple
+        </button>
+      </div>
+    }
+
+    <app-control-panel />
+
+    <div class="footer">
+      <p class="hint">
+        @if (touch) {
+          <b>Appui long</b> sur un nœud pour l'explorer, <b>toucher</b> pour voir ses détails.
+        } @else {
+          <b>Clic droit</b> sur un nœud pour l'explorer, <b>double-clic</b> pour afficher tous ses
+          voisins.
+        }
+      </p>
+      <p class="counts">
+        <span>{{ nodeCount() }}</span>
+        <span>{{ linkCount() }}</span>
+      </p>
+    </div>
+
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" (click)="service.zoomBy(1.25)" aria-label="Zoomer" title="Zoomer">
+        <app-icon [path]="icons.plus" />
+      </button>
+      <button type="button" (click)="service.zoomBy(0.8)" aria-label="Dézoomer" title="Dézoomer">
+        <app-icon [path]="icons.minus" />
+      </button>
+      <button
+        type="button"
+        (click)="service.fitTo()"
+        aria-label="Ajuster à l'écran"
+        title="Ajuster à l'écran"
+      >
+        <app-icon [path]="icons.fit" />
+      </button>
+    </div>
+
+    <div class="toast-region" aria-live="polite">
+      @if (service.toast(); as t) {
+        <div class="toast">{{ t.text }}</div>
+      }
+    </div>
+
+    <app-context-menu />
+  </section>
+
+  <app-details-panel />
+</main>

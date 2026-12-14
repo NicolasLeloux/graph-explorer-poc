@@ -1,0 +1,234 @@
+@if (node(); as d) {
+  <article class="card" [style.--tone]="d.color" aria-label="Détails du nœud sélectionné">
+    <header class="head">
+      <span class="avatar"><app-icon [path]="d.icon" [size]="24" /></span>
+      <div class="titles">
+        <p class="type">
+          {{ d.typeLabel }}
+          @if (d.isOrigin) {
+            <span class="tag">Point de départ</span>
+          }
+        </p>
+        <h2>{{ d.title }}</h2>
+        @if (d.detail && d.detail !== d.title) {
+          <p class="detail">{{ d.detail }}</p>
+        }
+      </div>
+      <button type="button" class="icon-btn" (click)="close()" aria-label="Fermer le panneau">
+        <app-icon [path]="icons.close" />
+      </button>
+    </header>
+
+    @if (d.situation || d.risk !== null) {
+      <div class="status">
+        @if (d.situation) {
+          <span class="chip" [style.--chip]="d.situation.color"
+            ><span class="dot"></span>{{ d.situation.label }}</span
+          >
+        }
+        @if (d.risk !== null) {
+          <div
+            class="risk"
+            role="meter"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="d.risk"
+            aria-label="Score de risque"
+          >
+            <span>Risque</span>
+            <span class="meter"><span [style.width.%]="d.risk"></span></span>
+            <strong>{{ d.risk }}</strong>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="actions">
+      <button
+        type="button"
+        class="btn primary"
+        [disabled]="!d.hidden"
+        (click)="service.expand(d.id)"
+      >
+        <app-icon [path]="icons.expand" [size]="18" />
+        {{ d.hidden ? 'Étendre les voisins (+' + d.hidden + ')' : 'Tous les voisins affichés' }}
+      </button>
+      <button
+        type="button"
+        class="btn square"
+        (click)="service.focusNode(d.id)"
+        title="Centrer la vue"
+        aria-label="Centrer la vue"
+      >
+        <app-icon [path]="icons.center" [size]="18" />
+      </button>
+      <button
+        type="button"
+        class="btn square"
+        [class.on]="d.pinned"
+        (click)="service.togglePin(d.id)"
+        [title]="d.pinned ? 'Libérer la position' : 'Épingler la position'"
+        [attr.aria-label]="d.pinned ? 'Libérer la position' : 'Épingler la position'"
+      >
+        <app-icon [path]="d.pinned ? icons.unpin : icons.pin" [size]="18" />
+      </button>
+      <button
+        type="button"
+        class="btn square"
+        (click)="service.hideNode(d.id)"
+        title="Masquer ce nœud"
+        aria-label="Masquer ce nœud"
+      >
+        <app-icon [path]="icons.hide" [size]="18" />
+      </button>
+    </div>
+
+    <section>
+      <h3>Propriétés</h3>
+      <dl class="props">
+        @for (f of d.fields; track f.key) {
+          @if (f.format !== 'situation' && f.format !== 'score') {
+            <div>
+              <dt>{{ f.label }}</dt>
+              <dd>{{ f.value }}</dd>
+            </div>
+          }
+        }
+      </dl>
+      @if (d.extra.length) {
+        <h4>Autres propriétés</h4>
+        <dl class="props">
+          @for (f of d.extra; track f.key) {
+            <div>
+              <dt>{{ f.label }}</dt>
+              <dd>{{ f.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    </section>
+
+    @if (d.relations.length) {
+      <section>
+        <h3>Relations <span class="muted">affichées / total</span></h3>
+        <ul class="relations">
+          @for (r of d.relations; track r.type) {
+            <li>
+              <span class="line" [style.background]="r.color"></span>
+              <span class="rel-label">{{ r.expandLabel }}</span>
+              <span class="rel-count">{{ r.shown }} / {{ r.total }}</span>
+              @if (r.hidden) {
+                <button type="button" class="link-btn" (click)="service.expand(d.id, r.type)">
+                  Afficher +{{ r.hidden }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (d.neighbors.length) {
+      <section>
+        <h3>
+          Voisins affichés <span class="muted">{{ d.neighbors.length }}</span>
+        </h3>
+        <ul class="neighbors">
+          @for (n of d.neighbors; track n.id) {
+            <li>
+              <button type="button" (click)="goTo(n.id)">
+                <span class="mini" [style.background]="n.color"
+                  ><app-icon [path]="n.icon" [size]="14"
+                /></span>
+                <span class="n-title">{{ n.title }}</span>
+                <span class="n-rel">{{ n.relation }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </article>
+}
+
+@if (edge(); as e) {
+  <article class="card" [style.--tone]="e.color" aria-label="Détails du lien sélectionné">
+    <header class="head">
+      <span class="avatar edge" aria-hidden="true"><span class="bar"></span></span>
+      <div class="titles">
+        <p class="type">{{ e.count > 1 ? 'Liens regroupés' : 'Lien' }}</p>
+        <h2>
+          {{ e.typeLabel }}
+          @if (e.count > 1) {
+            <span class="times">×{{ e.count }}</span>
+          }
+        </h2>
+        @if (e.ended) {
+          <p class="detail">Relation terminée</p>
+        }
+      </div>
+      <button type="button" class="icon-btn" (click)="close()" aria-label="Fermer le panneau">
+        <app-icon [path]="icons.close" />
+      </button>
+    </header>
+
+    <div class="endpoints">
+      <button type="button" class="endpoint" (click)="goTo(e.source.id)">
+        <span class="mini" [style.background]="e.source.color"
+          ><app-icon [path]="e.source.icon" [size]="14"
+        /></span>
+        <span class="ep-text"
+          ><strong>{{ e.source.title }}</strong
+          ><span>{{ e.source.typeLabel }}</span></span
+        >
+      </button>
+      <span class="direction">{{ e.directed ? 'vers' : 'et' }}</span>
+      <button type="button" class="endpoint" (click)="goTo(e.target.id)">
+        <span class="mini" [style.background]="e.target.color"
+          ><app-icon [path]="e.target.icon" [size]="14"
+        /></span>
+        <span class="ep-text"
+          ><strong>{{ e.target.title }}</strong
+          ><span>{{ e.target.typeLabel }}</span></span
+        >
+      </button>
+    </div>
+
+    <div class="summary">
+      <div>
+        <span>Nombre de liens</span>
+        <strong>{{ e.count }}</strong>
+      </div>
+      @if (e.totalAmount !== null) {
+        <div>
+          <span>Montant total</span>
+          <strong>{{ amount(e.totalAmount) }}</strong>
+        </div>
+      }
+    </div>
+
+    <section>
+      <h3>{{ e.count > 1 ? 'Détail des ' + e.count + ' liens' : 'Détail du lien' }}</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              @for (c of e.columns; track $index) {
+                <th scope="col">{{ c }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of e.rows; track row.id) {
+              <tr>
+                @for (cell of row.cells; track $index) {
+                  <td>{{ cell }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </article>
+}

@@ -1,0 +1,141 @@
+@if (nodeMenu(); as m) {
+  <div class="menu" role="menu" tabindex="-1" [attr.aria-label]="'Actions pour ' + m.ref.title">
+    <div class="menu-head">
+      <span class="swatch" [style.background]="m.ref.color">
+        <app-icon [path]="m.ref.icon" [size]="16" />
+      </span>
+      <span class="head-text">
+        <strong>{{ m.ref.title }}</strong>
+        <span>{{ m.ref.typeLabel }}</span>
+      </span>
+    </div>
+
+    <button
+      type="button"
+      role="menuitem"
+      class="item primary"
+      [disabled]="!m.hidden"
+      (click)="service.expand(m.id)"
+    >
+      <app-icon [path]="icons.expand" [size]="18" />
+      <span class="label">{{
+        m.hidden ? 'Étendre tous les voisins' : 'Tous les voisins sont affichés'
+      }}</span>
+      @if (m.hidden) {
+        <span class="count">+{{ m.hidden }}</span>
+      }
+    </button>
+
+    @if (m.relations.length) {
+      <p class="group-label" id="expand-by-relation">Étendre par relation</p>
+      <div role="group" aria-labelledby="expand-by-relation">
+        @for (r of m.relations; track r.type) {
+          <button
+            type="button"
+            role="menuitem"
+            class="item relation"
+            [disabled]="!r.hidden"
+            (click)="service.expand(m.id, r.type)"
+          >
+            <span class="line" [style.background]="r.color"></span>
+            <span class="label">{{ r.expandLabel }}</span>
+            <span class="count" [class.done]="!r.hidden">{{
+              r.hidden ? '+' + r.hidden : r.shown + ' / ' + r.total
+            }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    <hr />
+    <button type="button" role="menuitem" class="item" (click)="showNode(m.id)">
+      <app-icon [path]="icons.details" [size]="18" />
+      <span class="label">Voir les détails</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="centerNode(m.id)">
+      <app-icon [path]="icons.center" [size]="18" />
+      <span class="label">Centrer la vue</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="service.isolate(m.id)">
+      <app-icon [path]="icons.isolate" [size]="18" />
+      <span class="label">Isoler avec ses voisins</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="service.collapse(m.id)">
+      <app-icon [path]="icons.collapse" [size]="18" />
+      <span class="label">Replier les voisins isolés</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="service.togglePin(m.id)">
+      <app-icon [path]="m.pinned ? icons.unpin : icons.pin" [size]="18" />
+      <span class="label">{{ m.pinned ? 'Libérer la position' : 'Épingler la position' }}</span>
+    </button>
+    <hr />
+    <button type="button" role="menuitem" class="item danger" (click)="service.hideNode(m.id)">
+      <app-icon [path]="icons.hide" [size]="18" />
+      <span class="label">Masquer ce nœud</span>
+    </button>
+  </div>
+}
+
+@if (edgeMenu(); as m) {
+  <div
+    class="menu"
+    role="menu"
+    tabindex="-1"
+    [attr.aria-label]="'Actions pour le lien ' + m.details.typeLabel"
+  >
+    <div class="menu-head">
+      <span class="edge-swatch" [style.background]="m.details.color"></span>
+      <span class="head-text">
+        <strong
+          >{{ m.details.typeLabel }}
+          @if (m.details.count > 1) {
+            ×{{ m.details.count }}
+          }
+        </strong>
+        <span>{{ m.details.source.title }} vers {{ m.details.target.title }}</span>
+      </span>
+    </div>
+    <button type="button" role="menuitem" class="item" (click)="showEdge(m.details.id)">
+      <app-icon [path]="icons.list" [size]="18" />
+      <span class="label">{{
+        m.details.count > 1 ? 'Voir les ' + m.details.count + ' liens' : 'Voir le détail du lien'
+      }}</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="centerEdge(m.details.id)">
+      <app-icon [path]="icons.center" [size]="18" />
+      <span class="label">Centrer sur ce lien</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="toggleGrouping(m.grouped)">
+      <app-icon [path]="icons.group" [size]="18" />
+      <span class="label">{{
+        m.grouped ? 'Séparer les liens parallèles' : 'Regrouper les liens parallèles'
+      }}</span>
+    </button>
+  </div>
+}
+
+@if (canvasMenu()) {
+  <div class="menu" role="menu" tabindex="-1" aria-label="Actions sur le graphe">
+    <button type="button" role="menuitem" class="item" (click)="service.runLayout()">
+      <app-icon [path]="icons.layout" [size]="18" />
+      <span class="label">Réorganiser le graphe</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="fit()">
+      <app-icon [path]="icons.fit" [size]="18" />
+      <span class="label">Ajuster à l'écran</span>
+    </button>
+    <button type="button" role="menuitem" class="item" (click)="service.exportPng()">
+      <app-icon [path]="icons.image" [size]="18" />
+      <span class="label">Exporter en PNG</span>
+    </button>
+    <hr />
+    <button type="button" role="menuitem" class="item" (click)="service.loadInitialGraph()">
+      <app-icon [path]="icons.reload" [size]="18" />
+      <span class="label">Recharger l'exemple</span>
+    </button>
+    <button type="button" role="menuitem" class="item danger" (click)="service.emptyGraph()">
+      <app-icon [path]="icons.clear" [size]="18" />
+      <span class="label">Vider le graphe</span>
+    </button>
+  </div>
+}
