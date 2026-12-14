@@ -251,6 +251,9 @@ export class GraphExplorerService {
   private selectionQueued = false;
   /** Déplacement de la vue décidé par l'application (pas par l'utilisateur). */
   private programmaticPan = false;
+  /** Disposition en cours, et son numéro : une disposition plus récente invalide les suites des anciennes. */
+  private activeLayout?: cytoscape.Layouts;
+  private layoutGen = 0;
   /** Cytoscape émet aussi un « tap » en fin d'appui long : on l'ignore. */
   private tapholdAt = 0;
   /** Largeur couverte à gauche par le panneau latéral (le cadrage en tient compte). */
@@ -836,6 +839,7 @@ export class GraphExplorerService {
   private restore(s: Snapshot): void {
     const cy = this.cy;
     if (!cy) return;
+    this.stopLayouts();
     this.closeMenu();
     this.nodes.clear();
     this.edges.clear();
@@ -922,8 +926,9 @@ export class GraphExplorerService {
       const small = core.nodes().length <= BIG_GRAPH;
       Object.assign(options, { quality: small ? 'proof' : 'default', nodeDimensionsIncludeLabels: small, animate: false });
     }
+    this.stopLayouts();
     const layout = core.layout(options as unknown as LayoutOptions);
-    layout.one('layoutstop', () => {
+    this.startLayout(layout, () => {
       if (leafIds.size) {
         for (const [hubId, leaves] of hubs) {
           const hub = cy.getElementById(hubId) as NodeSingular;
@@ -938,7 +943,6 @@ export class GraphExplorerService {
         this.fitTo(undefined, 60, animate);
       }
     });
-    layout.run();
   }
 
   /** Nœuds affichés qui ont plus de CROWD voisins, avec leurs voisins qui ne sont reliés qu'à eux. */
@@ -1283,6 +1287,7 @@ export class GraphExplorerService {
   private applyResponse(response: GraphResponse, anchorId: string | null, relayout = true): string[] {
     const cy = this.cy;
     if (!cy) return [];
+    this.stopLayouts();
     const fresh: GraphNodeDto[] = [];
     for (const n of response.nodes) {
       if (!this.nodes.has(n.id)) fresh.push(n);
@@ -1359,6 +1364,7 @@ export class GraphExplorerService {
   }
 
   private clearGraph(): void {
+    this.stopLayouts();
     this.closeMenu();
     this.nodes.clear();
     this.edges.clear();
@@ -1677,8 +1683,7 @@ export class GraphExplorerService {
       numIter: 2500,
       fixedNodeConstraint: fixed.length ? fixed : undefined,
     } as unknown as LayoutOptions);
-    layout.one('layoutstop', () => this.removeOverlaps(animate, () => this.ensureVisible(freshNodes)));
-    layout.run();
+    this.startLayout(layout, () => this.removeOverlaps(animate, () => this.ensureVisible(freshNodes)));
   }
 
   /**
@@ -1742,8 +1747,7 @@ export class GraphExplorerService {
       animationDuration: 220,
       fit: false,
     } as unknown as LayoutOptions);
-    layout.one('layoutstop', () => done());
-    layout.run();
+    this.startLayout(layout, done);
   }
 
   private ensureVisible(eles: Collection | NodeCollection): void {
@@ -1754,6 +1758,29 @@ export class GraphExplorerService {
     const bb = eles.boundingBox();
     const inside = bb.x1 >= left && bb.x2 <= view.x2 && bb.y1 >= view.y1 && bb.y2 <= view.y2;
     if (!inside) this.fitTo();
+  }
+
+  /**
+   * Arrête la disposition en cours (et ses animations) avant de déplacer des nœuds :
+   * sinon elle continuerait de les bouger, par exemple en décentrant un disque de voisins.
+   */
+  private stopLayouts(): void {
+    this.layoutGen++;
+    const layout = this.activeLayout;
+    this.activeLayout = undefined;
+    layout?.stop();
+    this.cy?.nodes().stop(true, false);
+  }
+
+  private startLayout(layout: cytoscape.Layouts, onStop: () => void): void {
+    const gen = this.layoutGen;
+    this.activeLayout = layout;
+    layout.one('layoutstop', () => {
+      if (gen !== this.layoutGen) return;
+      if (this.activeLayout === layout) this.activeLayout = undefined;
+      onStop();
+    });
+    layout.run();
   }
 
   /** Racine de la disposition hiérarchique : sélection, sinon point de départ, sinon nœud le plus connecté. */
