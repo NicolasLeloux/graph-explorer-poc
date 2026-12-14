@@ -21,8 +21,8 @@ Ce prototype montre qu'une solution maison, basée sur [Cytoscape.js](https://js
 2. Clic droit sur **Marc Delvaux**, puis *Étendre tous les voisins* : ses sociétés précédentes apparaissent. Elles sont toutes en faillite et partagent le même dépôt, le même téléphone et les mêmes travailleurs.
 3. Double-clic sur le compte **BE00 0631 0000 4401** pour faire apparaître les flux financiers. Le trait le plus épais représente 14 virements vers le sous-traitant ; un clic dessus en affiche le détail.
 4. Dans l'onglet *Style*, choisir *Épaisseur : Montant* puis *Couleur : Risque*.
-5. Clic droit sur **Rue des Bateliers 24**, puis *Adresses* : le centre de domiciliation et ses 11 sociétés apparaissent.
-6. Rechercher « Orion » : la holding apparaît, avec un compte au Luxembourg.
+5. Clic droit sur **Rue des Bateliers 24**, puis *Étendre tous les voisins* : les 11 sociétés domiciliées à cette adresse s'affichent.
+6. Rechercher « Orion » : la holding apparaît. En l'étendant, on trouve son compte au Luxembourg, alimenté par MD Services.
 
 ## Architecture
 
