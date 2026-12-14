@@ -38,8 +38,8 @@
         <p class="state">Recherche en cours…</p>
       } @else if (!results().length) {
         <p class="state">
-          Aucun résultat pour « {{ query().trim() }} ». Essayer un nom, un n° d'entreprise ou un
-          IBAN.
+          Aucun résultat pour « {{ query().trim() }} ». Essayer un nom, un n° d'entreprise, un
+          matricule ou une rue.
         </p>
       } @else {
         <ul id="search-results" role="listbox" aria-label="Résultats de recherche">
@@ -53,9 +53,7 @@
               (click)="pick(r.hit)"
               (mouseenter)="active.set(i)"
             >
-              <span class="mini" [style.background]="r.color"
-                ><app-icon [path]="r.icon" [size]="15"
-              /></span>
+              <app-node-glyph [colors]="r.colors" [icon]="r.icon" [size]="26" />
               <span class="text">
                 <span class="label">
                   @for (part of r.parts; track $index) {

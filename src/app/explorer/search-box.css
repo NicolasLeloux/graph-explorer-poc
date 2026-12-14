@@ -107,15 +107,6 @@ li.active {
   background: var(--accent-soft);
 }
 
-.mini {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: #fff;
-}
-
 .text {
   display: grid;
   min-width: 0;

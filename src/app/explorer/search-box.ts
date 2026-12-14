@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { mdiClose, mdiMagnify } from '@mdi/js';
 import {
@@ -10,9 +20,10 @@ import {
   startWith,
   switchMap,
 } from 'rxjs';
-import { nodeTypeDef } from '../core/graph-schema';
+import { categoryDef, nodeColors, primaryCategory } from '../core/graph-schema';
 import { SearchHit } from '../core/graph.models';
 import { Icon } from '../ui/icon';
+import { NodeGlyph } from '../ui/node-glyph';
 import { GraphExplorerService } from './graph-explorer.service';
 
 interface SearchState {
@@ -40,7 +51,7 @@ function highlight(label: string, query: string): { text: string; mark: boolean 
 @Component({
   selector: 'app-search-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, NodeGlyph],
   templateUrl: './search-box.html',
   styleUrl: './search-box.css',
 })
@@ -50,8 +61,8 @@ export class SearchBox {
 
   protected readonly placeholder =
     typeof matchMedia === 'function' && matchMedia('(max-width: 520px)').matches
-      ? 'Nom, n° d’entreprise, IBAN…'
-      : 'Rechercher une entreprise, une personne, un IBAN…';
+      ? 'Nom, n° d’entreprise, rue…'
+      : 'Rechercher une entreprise, une personne, une rue…';
   protected readonly query = signal('');
   protected readonly open = signal(false);
   protected readonly active = signal(0);
@@ -78,13 +89,13 @@ export class SearchBox {
     this.service.revision();
     const { query, hits } = this.state();
     return hits.map((hit) => {
-      const def = nodeTypeDef(hit.type);
+      const def = categoryDef(primaryCategory(hit.categories));
       return {
         hit,
         parts: highlight(hit.label, query),
-        typeLabel: def.label,
+        typeLabel: hit.categories.map((c) => categoryDef(c).label).join(' + '),
         icon: def.icon,
-        color: def.color,
+        colors: nodeColors(hit.categories, hit.properties ?? {}),
         shown: this.service.hasNode(hit.id),
       };
     });
@@ -96,6 +107,21 @@ export class SearchBox {
       this.query().trim().length >= 2 &&
       (this.loading() || this.state().query.length >= 2),
   );
+
+  private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
+
+  constructor() {
+    // Les actions rapides (fusée) peuvent demander le focus du champ.
+    let seen = untracked(() => this.service.searchFocus());
+    effect(() => {
+      const request = this.service.searchFocus();
+      if (request === seen) return;
+      seen = request;
+      const input = this.input().nativeElement;
+      input.focus();
+      input.select();
+    });
+  }
 
   protected onInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);

@@ -1,18 +1,22 @@
-/* Jetons de design partagés par tous les composants. */
+/* Jetons de design partagés, proches de l'interface Linkurious (Roboto, menus Material). */
 :root {
-  --ink: #1b2a41;
-  --ink-2: #3a4a61;
-  --muted: #5b6b82;
-  --line: #d5dce5;
+  --ink: #1f2328;
+  --ink-2: #4a5462;
+  --muted: #6b7584;
+  --line: #dfe3e8;
   --paper: #ffffff;
-  --canvas: #f1f4f8;
-  --grid-line: #e1e7ef;
-  --accent: #2f5bea;
-  --accent-soft: #e8edfd;
+  --canvas: #f4f6f8;
+  --grid-line: #e7ebf0;
+  --accent: #1e6fd9;
+  --accent-dark: #1559b3;
+  --accent-soft: #e8f0fc;
+  --menu-hover: #eef2f7;
+  --menu-active: #1e5bb8;
   --marker: #ffe58a;
-  --shadow-float: 0 1px 2px rgba(27, 42, 65, 0.08), 0 6px 18px -8px rgba(27, 42, 65, 0.3);
-  --shadow-pop: 0 2px 6px rgba(27, 42, 65, 0.1), 0 18px 40px -12px rgba(27, 42, 65, 0.38);
-  --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', Arial, sans-serif;
+  --selection-red: #e0322b;
+  --shadow-float: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.08);
+  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.14), 0 10px 28px rgba(0, 0, 0, 0.16);
+  --font: 'Roboto Variable', Roboto, 'Segoe UI', Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -47,4 +51,186 @@ select {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ Menus façon Linkurious */
+
+.lk-menu {
+  min-width: 230px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 6px 0;
+  background: var(--paper);
+  border-radius: 4px;
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
+  outline: none;
+}
+
+.lk-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 14px 6px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lk-item:hover:not(:disabled),
+.lk-item:focus-visible {
+  background: var(--menu-hover);
+  outline: none;
+}
+
+.lk-item.open,
+.lk-item.open:hover {
+  background: var(--menu-active);
+  color: #fff;
+}
+
+.lk-item.open app-icon {
+  color: #fff;
+}
+
+.lk-item:disabled {
+  color: #a3abb6;
+  cursor: default;
+}
+
+.lk-item:disabled app-icon {
+  color: #c2c8d0;
+}
+
+.lk-item app-icon {
+  color: var(--ink-2);
+}
+
+.lk-item .label {
+  flex: 1;
+  min-width: 0;
+}
+
+.lk-item .chevron {
+  margin-right: -4px;
+}
+
+.lk-sep {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--line);
+}
+
+.lk-group {
+  margin: 8px 16px 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.lk-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lk-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #9aa3ad;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-count.plain {
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.lk-item.open .lk-count.plain {
+  color: #fff;
+}
+
+/* Interrupteur Material */
+.lk-switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 20px;
+}
+
+.lk-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.lk-switch .track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #b9c0c9;
+  transition: background 120ms;
+  pointer-events: none;
+}
+
+.lk-switch .track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 120ms;
+}
+
+.lk-switch input:checked + .track {
+  background: var(--accent);
+}
+
+.lk-switch input:checked + .track::after {
+  transform: translateX(16px);
+}
+
+.lk-switch input:disabled + .track {
+  opacity: 0.5;
+}
+
+.lk-switch input:focus-visible + .track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

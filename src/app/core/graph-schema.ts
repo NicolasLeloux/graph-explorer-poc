@@ -1,13 +1,21 @@
-import { mdiAccount, mdiBank, mdiDomain, mdiMapMarker, mdiPhone, mdiShapeOutline } from '@mdi/js';
+import {
+  mdiAccount,
+  mdiAccountMultipleOutline,
+  mdiBank,
+  mdiCardAccountDetailsOutline,
+  mdiRoadVariant,
+  mdiShapeOutline,
+  mdiStorefrontOutline,
+} from '@mdi/js';
 import { Properties } from './graph.models';
 
 /**
- * Schéma d'affichage : c'est ici que se règlent les libellés, icônes,
- * couleurs et champs affichés pour chaque type de nœud et de lien.
- * Pour un nouveau type renvoyé par le backend, il suffit d'ajouter une entrée.
+ * Schéma d'affichage, calqué sur le style Linkurious du projet.
+ * C'est ici que se règlent les catégories, leurs couleurs, les statuts qui
+ * colorent les nœuds et les champs affichés dans le panneau de détails.
  */
 
-export type FieldFormat = 'text' | 'date' | 'number' | 'amount' | 'situation' | 'score';
+export type FieldFormat = 'text' | 'date' | 'number' | 'status';
 
 export interface FieldDef {
   key: string;
@@ -15,213 +23,241 @@ export interface FieldDef {
   format?: FieldFormat;
 }
 
-export interface NodeTypeDef {
+export interface StatusDef {
   label: string;
-  plural: string;
-  /** Icône Material Design (chemin SVG, viewBox 24x24). */
-  icon: string;
-  /** Couleur utilisée en mode « couleur par type ». */
   color: string;
-  /** Libellé affiché sous le nœud. */
+  /** Couleur de l'icône quand ce statut colore le nœud (blanc par défaut). */
+  iconColor?: string;
+}
+
+export interface CategoryDef {
+  /** Nom de la catégorie tel que Linkurious l'affiche. */
+  label: string;
+  /** Explication en français, pour la légende et les infobulles. */
+  description: string;
+  icon: string;
+  /** Couleur de la catégorie (pastilles, filtres, nœud sans statut). */
+  color: string;
+  /** Moitié du nœud colorée par cette catégorie quand le nœud en a deux. */
+  half?: 'left' | 'right';
+  /** Propriété dont la valeur choisit la couleur (statut). */
+  statusKey?: string;
+  statusLabel?: string;
+  statuses?: Record<string, StatusDef>;
+  /** Plus petit = prioritaire pour le titre, l'icône et la taille d'un nœud multi-catégories. */
+  priority: number;
+  size: number;
   title: (p: Properties) => string;
-  /** Propriétés déjà utilisées dans le titre (non répétées dans « Autres propriétés »). */
+  /** Propriétés déjà visibles dans le titre. */
   titleKeys?: string[];
-  /** Identifiant lisible affiché dans la recherche et le panneau. */
   detail?: (p: Properties) => string;
-  /** Champs affichés dans le panneau de détails, dans l'ordre. */
   fields: FieldDef[];
 }
 
 export interface EdgeTypeDef {
   label: string;
-  /** Libellé utilisé dans « Étendre par relation ». */
-  expandLabel: string;
   color: string;
   directed: boolean;
   /** Colonnes affichées pour chaque lien dans le panneau de détails. */
   fields: FieldDef[];
-  /** Propriété numérique sommée en mode « épaisseur = montant ». */
-  amountField?: string;
   /** Propriété de date de fin : un lien terminé est dessiné en pointillé. */
   endField?: string;
 }
 
-export interface SituationDef {
-  label: string;
-  color: string;
-}
-
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 
-export const SITUATIONS: Record<string, SituationDef> = {
-  ACTIF: { label: 'Actif', color: '#2E9E6A' },
-  SURVEILLANCE: { label: 'Sous surveillance', color: '#E0A526' },
-  SIGNALE: { label: 'Signalé', color: '#D9483B' },
-  FAILLITE: { label: 'En faillite', color: '#6E4BC2' },
-  INACTIF: { label: 'Radié ou clôturé', color: '#8C99AB' },
-};
+const RED = '#D7302A';
 
-export const UNKNOWN_SITUATION: SituationDef = { label: 'Inconnue', color: '#8C99AB' };
-
-export const NODE_TYPES: Record<string, NodeTypeDef> = {
-  ENTREPRISE: {
-    label: 'Entreprise',
-    plural: 'Entreprises',
-    icon: mdiDomain,
-    color: '#2F5BEA',
+export const CATEGORIES: Record<string, CategoryDef> = {
+  DuplicatePersonGroup: {
+    label: 'DuplicatePersonGroup',
+    description: 'Groupe de fiches personnes qui sont peut-être la même personne',
+    icon: mdiAccountMultipleOutline,
+    color: '#A8A93B',
+    priority: 5,
+    size: 38,
+    title: (p) => str(p['label']),
+    titleKeys: ['label'],
+    detail: (p) => `${str(p['records'])} fiches`,
+    fields: [
+      { key: 'criterion', label: 'Critère de rapprochement' },
+      { key: 'records', label: 'Nombre de fiches', format: 'number' },
+    ],
+  },
+  Enterprise: {
+    label: 'Enterprise',
+    description: 'Entreprise inscrite à la BCE',
+    icon: mdiBank,
+    color: '#2F78C4',
+    half: 'right',
+    statusKey: 'bceStatus',
+    statusLabel: 'Statut BCE',
+    statuses: {
+      ACTIVE: { label: 'Active', color: '#2F78C4' },
+      INACTIVE: { label: 'Plus active (autre que faillite)', color: '#A9C9EC', iconColor: '#1F2328' },
+      BANKRUPT: { label: 'Plus active pour cause de faillite', color: RED },
+    },
+    priority: 1,
+    size: 52,
     title: (p) => str(p['name']),
     titleKeys: ['name'],
     detail: (p) => str(p['enterpriseNumber']),
     fields: [
-      { key: 'enterpriseNumber', label: "N° d'entreprise" },
+      { key: 'enterpriseNumber', label: "N° d'entreprise (BCE)" },
       { key: 'legalForm', label: 'Forme juridique' },
-      { key: 'situation', label: 'Situation', format: 'situation' },
-      { key: 'riskScore', label: 'Score de risque', format: 'score' },
-      { key: 'creationDate', label: 'Date de création', format: 'date' },
-      { key: 'endDate', label: 'Date de fin', format: 'date' },
+      { key: 'bceStatus', label: 'Statut BCE', format: 'status' },
+      { key: 'startDate', label: 'Début', format: 'date' },
+      { key: 'endDate', label: 'Fin', format: 'date' },
+      { key: 'endReason', label: 'Motif de fin' },
       { key: 'nace', label: 'Activité (NACE)' },
+    ],
+  },
+  EnterpriseIdentifier: {
+    label: 'EnterpriseIdentifier',
+    description: 'Identifiant rattaché à une entreprise (n° de TVA, ancien numéro…)',
+    icon: mdiCardAccountDetailsOutline,
+    color: '#5F7C99',
+    priority: 6,
+    size: 32,
+    title: (p) => str(p['value']),
+    titleKeys: ['value'],
+    detail: (p) => str(p['kind']),
+    fields: [{ key: 'kind', label: "Type d'identifiant" }],
+  },
+  EstablishmentUnit: {
+    label: 'EstablishmentUnit',
+    description: "Unité d'établissement : lieu physique d'activité d'une entreprise",
+    icon: mdiStorefrontOutline,
+    color: '#8E5BB5',
+    priority: 3,
+    size: 40,
+    title: (p) => str(p['name']),
+    titleKeys: ['name'],
+    detail: (p) => str(p['unitNumber']),
+    fields: [
+      { key: 'unitNumber', label: "N° d'unité d'établissement" },
+      { key: 'activity', label: 'Activité' },
+      { key: 'startDate', label: 'Début', format: 'date' },
+      { key: 'endDate', label: 'Fin', format: 'date' },
+    ],
+  },
+  NssoEmployer: {
+    label: 'NssoEmployer',
+    description: "Employeur immatriculé à l'ONSS (matricule)",
+    icon: mdiBank,
+    color: '#B3B436',
+    half: 'left',
+    statusKey: 'nssoStatus',
+    statusLabel: 'Statut du matricule',
+    statuses: {
+      ACTIVE: { label: 'Matricule actif', color: '#8DB23A' },
+      INACTIVE: { label: 'Matricule plus actif', color: '#CFCF8F' },
+      CATEGORY_B: { label: 'Matricule catégorisé B', color: RED },
+    },
+    priority: 2,
+    size: 52,
+    title: (p) => str(p['name']),
+    titleKeys: ['name'],
+    detail: (p) => str(p['nssoNumber']),
+    fields: [
+      { key: 'nssoNumber', label: 'Matricule ONSS' },
+      { key: 'nssoStatus', label: 'Statut du matricule', format: 'status' },
+      { key: 'nssoRegistration', label: 'Immatriculation', format: 'date' },
       { key: 'jointCommittee', label: 'Commission paritaire' },
       { key: 'declaredWorkers', label: 'Travailleurs déclarés', format: 'number' },
     ],
   },
-  PERSONNE: {
-    label: 'Personne',
-    plural: 'Personnes',
+  Person: {
+    label: 'Person',
+    description: 'Personne physique (dirigeant, travailleur)',
     icon: mdiAccount,
-    color: '#1E9AA8',
-    title: (p) => `${str(p['firstName'])} ${str(p['lastName'])}`.trim(),
-    titleKeys: ['firstName', 'lastName'],
+    color: '#3E9E4A',
+    priority: 4,
+    size: 40,
+    title: (p) => `${str(p['lastName'])} ${str(p['firstName'])}`.trim(),
+    titleKeys: ['lastName', 'firstName'],
     detail: (p) => str(p['personId']),
     fields: [
       { key: 'personId', label: 'Identifiant' },
-      { key: 'quality', label: 'Qualité' },
-      { key: 'situation', label: 'Situation', format: 'situation' },
-      { key: 'riskScore', label: 'Score de risque', format: 'score' },
       { key: 'birthYear', label: 'Année de naissance' },
     ],
   },
-  ADRESSE: {
-    label: 'Adresse',
-    plural: 'Adresses',
-    icon: mdiMapMarker,
-    color: '#A0712B',
-    title: (p) => `${str(p['street'])}\n${str(p['postalCode'])} ${str(p['municipality'])}`.trim(),
+  Street: {
+    label: 'Street',
+    description: 'Rue (le numéro est porté par le lien)',
+    icon: mdiRoadVariant,
+    color: '#8B5A2B',
+    priority: 4,
+    size: 40,
+    title: (p) => `${str(p['streetName'])}\n${str(p['postalCode'])} ${str(p['municipality'])}`.trim(),
+    titleKeys: ['streetName'],
     detail: (p) => `${str(p['postalCode'])} ${str(p['municipality'])}`.trim(),
     fields: [
-      { key: 'street', label: 'Rue' },
       { key: 'postalCode', label: 'Code postal' },
       { key: 'municipality', label: 'Commune' },
-      { key: 'addressType', label: "Type d'adresse" },
-      { key: 'situation', label: 'Situation', format: 'situation' },
-      { key: 'riskScore', label: 'Score de risque', format: 'score' },
-    ],
-  },
-  COMPTE: {
-    label: 'Compte bancaire',
-    plural: 'Comptes bancaires',
-    icon: mdiBank,
-    color: '#B5487F',
-    title: (p) => str(p['iban']),
-    detail: (p) => str(p['bank']),
-    fields: [
-      { key: 'iban', label: 'IBAN' },
-      { key: 'bank', label: 'Banque' },
-      { key: 'situation', label: 'Situation', format: 'situation' },
-      { key: 'riskScore', label: 'Score de risque', format: 'score' },
-      { key: 'openingDate', label: 'Ouverture', format: 'date' },
-      { key: 'closingDate', label: 'Clôture', format: 'date' },
-      { key: 'totalIn', label: 'Total reçu', format: 'amount' },
-      { key: 'totalOut', label: 'Total envoyé', format: 'amount' },
-    ],
-  },
-  TELEPHONE: {
-    label: 'Téléphone',
-    plural: 'Téléphones',
-    icon: mdiPhone,
-    color: '#5D6B82',
-    title: (p) => str(p['number']),
-    detail: (p) => str(p['lineType']),
-    fields: [
-      { key: 'number', label: 'Numéro' },
-      { key: 'lineType', label: 'Type de ligne' },
-      { key: 'situation', label: 'Situation', format: 'situation' },
-      { key: 'riskScore', label: 'Score de risque', format: 'score' },
     ],
   },
 };
 
-/** Type de repli si le backend renvoie un type inconnu du schéma. */
-export const FALLBACK_NODE_TYPE: NodeTypeDef = {
+/** Catégorie de repli si le backend renvoie une catégorie inconnue du schéma. */
+export const FALLBACK_CATEGORY: CategoryDef = {
   label: 'Autre',
-  plural: 'Autres',
+  description: 'Catégorie non décrite dans le schéma',
   icon: mdiShapeOutline,
-  color: '#5D6B82',
+  color: '#7A869A',
+  priority: 9,
+  size: 40,
   title: (p) => str(p['name'] ?? p['label'] ?? p['id']),
   fields: [],
 };
 
 export const EDGE_TYPES: Record<string, EdgeTypeDef> = {
-  DIRIGE: {
-    label: 'Dirige',
-    expandLabel: 'Mandats de direction',
-    color: '#5B6FD6',
-    directed: true,
-    endField: 'endDate',
-    fields: [
-      { key: 'role', label: 'Fonction' },
-      { key: 'startDate', label: 'Début', format: 'date' },
-      { key: 'endDate', label: 'Fin', format: 'date' },
-    ],
-  },
-  EMPLOIE: {
-    label: 'Emploie',
-    expandLabel: 'Emplois',
-    color: '#3E9CC4',
-    directed: true,
-    endField: 'endDate',
-    fields: [
-      { key: 'contractType', label: 'Contrat' },
-      { key: 'occupation', label: 'Fonction' },
-      { key: 'startDate', label: 'Début', format: 'date' },
-      { key: 'endDate', label: 'Fin', format: 'date' },
-    ],
-  },
-  SIEGE: {
+  ADRESSE: {
     label: 'Adresse',
-    expandLabel: 'Adresses',
-    color: '#A3AEBD',
+    color: '#8B5A2B',
     directed: false,
     fields: [
       { key: 'addressType', label: 'Type' },
+      { key: 'number', label: 'N°' },
       { key: 'since', label: 'Depuis', format: 'date' },
     ],
   },
-  TITULAIRE: {
-    label: 'Titulaire',
-    expandLabel: 'Comptes et titulaires',
-    color: '#3F9E86',
+  DOUBLON: {
+    label: 'Doublon potentiel',
+    color: '#A8A93B',
     directed: false,
-    fields: [
-      { key: 'role', label: 'Qualité' },
-      { key: 'since', label: 'Depuis', format: 'date' },
-    ],
+    fields: [{ key: 'similarity', label: 'Similarité' }],
   },
-  VIREMENT: {
-    label: 'Virement',
-    expandLabel: 'Virements',
-    color: '#E07B39',
+  IDENTIFIANT: {
+    label: 'Identifiant',
+    color: '#8C99AB',
+    directed: false,
+    fields: [{ key: 'since', label: 'Depuis', format: 'date' }],
+  },
+  MANDATAIRE: {
+    label: 'Mandataire',
+    color: '#2F78C4',
     directed: true,
-    amountField: 'amount',
+    endField: 'endDate',
     fields: [
-      { key: 'date', label: 'Date', format: 'date' },
-      { key: 'amount', label: 'Montant', format: 'amount' },
-      { key: 'reference', label: 'Communication' },
+      { key: 'function', label: 'Fonction' },
+      { key: 'startDate', label: 'Début', format: 'date' },
+      { key: 'endDate', label: 'Fin', format: 'date' },
     ],
   },
-  UTILISE: {
-    label: 'Téléphone',
-    expandLabel: 'Téléphones partagés',
-    color: '#9A86C9',
+  OCCUPATION: {
+    label: 'Occupation (DmfA)',
+    color: '#7E9B2E',
+    directed: true,
+    fields: [
+      { key: 'quarter', label: 'Trimestre' },
+      { key: 'workerClass', label: 'Catégorie' },
+      { key: 'days', label: 'Jours déclarés', format: 'number' },
+    ],
+  },
+  UNITE: {
+    label: "Unité d'établissement",
+    color: '#8E5BB5',
     directed: false,
     fields: [{ key: 'since', label: 'Depuis', format: 'date' }],
   },
@@ -229,17 +265,66 @@ export const EDGE_TYPES: Record<string, EdgeTypeDef> = {
 
 export const FALLBACK_EDGE_TYPE: EdgeTypeDef = {
   label: 'Lien',
-  expandLabel: 'Autres liens',
   color: '#A3AEBD',
   directed: true,
   fields: [],
 };
 
-export const nodeTypeDef = (type: string): NodeTypeDef => NODE_TYPES[type] ?? FALLBACK_NODE_TYPE;
+export const categoryDef = (category: string): CategoryDef => CATEGORIES[category] ?? FALLBACK_CATEGORY;
 export const edgeTypeDef = (type: string): EdgeTypeDef => EDGE_TYPES[type] ?? FALLBACK_EDGE_TYPE;
-export const situationDef = (value: unknown): SituationDef =>
-  SITUATIONS[String(value)] ?? UNKNOWN_SITUATION;
+
+/** Catégorie principale (titre, icône, taille) d'un nœud multi-catégories. */
+export function primaryCategory(categories: string[]): string {
+  return [...categories].sort((a, b) => categoryDef(a).priority - categoryDef(b).priority)[0] ?? 'Autre';
+}
 
 /** Libellé d'un nœud sur une seule ligne (recherche, listes, menus). */
-export const nodeTitle = (type: string, p: Properties): string =>
-  nodeTypeDef(type).title(p).replace(/\n/g, ', ');
+export const nodeTitle = (categories: string[], p: Properties): string =>
+  categoryDef(primaryCategory(categories)).title(p).replace(/\n/g, ', ');
+
+export interface NodeColors {
+  left: string;
+  right: string;
+  icon: string;
+}
+
+/** Couleur de la catégorie selon son statut (ou sa couleur propre sans statut). */
+export function categoryColor(def: CategoryDef, p: Properties): StatusDef {
+  const status = def.statusKey ? def.statuses?.[String(p[def.statusKey])] : undefined;
+  return status ?? { label: def.label, color: def.color };
+}
+
+/**
+ * Règle Linkurious du projet : un nœud Enterprise + NssoEmployer est coupé en deux,
+ * matricule ONSS à gauche, statut BCE à droite. Les autres nœuds sont pleins.
+ * L'icône devient noire quand le fond est trop clair (entreprise plus active).
+ */
+export function nodeColors(categories: string[], p: Properties, byCategoryOnly = false): NodeColors {
+  const defs = categories.map(categoryDef);
+  const pick = (def: CategoryDef): StatusDef =>
+    byCategoryOnly ? { label: def.label, color: def.color } : categoryColor(def, p);
+  const left = defs.find((d) => d.half === 'left');
+  const right = defs.find((d) => d.half === 'right');
+  if (left && right) {
+    const l = pick(left);
+    const r = pick(right);
+    return { left: l.color, right: r.color, icon: r.iconColor ?? l.iconColor ?? '#FFFFFF' };
+  }
+  const main = pick(categoryDef(primaryCategory(categories)));
+  return { left: main.color, right: main.color, icon: main.iconColor ?? '#FFFFFF' };
+}
+
+/** Catégories triées comme dans Linkurious (ordre alphabétique). */
+export const CATEGORY_KEYS = Object.keys(CATEGORIES).sort((a, b) => a.localeCompare(b));
+export const EDGE_TYPE_KEYS = Object.keys(EDGE_TYPES).sort((a, b) =>
+  EDGE_TYPES[a].label.localeCompare(EDGE_TYPES[b].label),
+);
+
+/** Couleur de texte lisible sur une pastille de la couleur donnée (comme les étiquettes Linkurious). */
+export function textOn(color: string): string {
+  const hex = color.replace('#', '');
+  if (hex.length !== 6) return '#FFFFFF';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.55 ? '#1F2328' : '#FFFFFF';
+}

@@ -10,7 +10,7 @@ import { ExpandRequest, GraphResponse, SearchHit } from './graph.models';
  * - HttpGraphApi : appels REST vers le futur backend.
  */
 export abstract class GraphApi {
-  /** Recherche plein texte : nom, n° d'entreprise, IBAN, téléphone... */
+  /** Recherche plein texte : nom, n° d'entreprise, matricule ONSS, rue... */
   abstract search(query: string, limit?: number): Observable<SearchHit[]>;
 
   /** Charge des nœuds par id, avec leurs liens vers les nœuds déjà affichés. */

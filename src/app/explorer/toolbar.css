@@ -1,0 +1,76 @@
+:host {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 22;
+  transition: left 160ms ease;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px;
+  background: var(--paper);
+  border-radius: 4px;
+  box-shadow: var(--shadow-float);
+}
+
+.tb {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.tb:hover:not(:disabled),
+.tb.on {
+  background: var(--menu-hover);
+  color: var(--ink);
+}
+
+.tb:disabled {
+  color: #c2c8d0;
+  cursor: default;
+}
+
+.lk-menu.drop {
+  position: absolute;
+  top: 46px;
+  left: 0;
+  width: 250px;
+}
+
+.lk-menu.more {
+  left: 132px;
+}
+
+.lk-menu.side {
+  left: 386px;
+  width: 260px;
+}
+
+.lk-menu.side.layouts {
+  top: 130px;
+}
+
+.lk-item.back {
+  font-weight: 500;
+}
+
+@media (max-width: 699px) {
+  .lk-menu.more,
+  .lk-menu.side {
+    left: 0;
+  }
+
+  .lk-menu.side.layouts {
+    top: 46px;
+  }
+}

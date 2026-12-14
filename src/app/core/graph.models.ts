@@ -1,19 +1,19 @@
 /**
  * Contrat d'échange entre le frontend et le backend.
  *
- * Le format s'inspire de celui de Linkurious (nœuds + liens + propriétés libres).
+ * Le format suit celui de Linkurious : un nœud peut porter plusieurs catégories
+ * (comme les labels Neo4j), et nœuds comme liens ont des propriétés libres.
  * Quand le format JSON réel sera connu, il suffira d'adapter ce fichier
- * (ou d'ajouter un mapper dans HttpGraphApi) : le reste de l'application
- * ne dépend que de ces interfaces.
+ * (ou d'ajouter un mapper dans HttpGraphApi).
  */
 
 export type Properties = Record<string, unknown>;
 
 export interface GraphNodeDto {
   id: string;
-  /** Type métier du nœud : ENTREPRISE, PERSONNE, ADRESSE, COMPTE, TELEPHONE... */
-  type: string;
-  /** Attributs métier, différents selon le type de nœud. */
+  /** Catégories du nœud : Enterprise, NssoEmployer, Person... Un nœud peut en avoir plusieurs. */
+  categories: string[];
+  /** Attributs métier, différents selon les catégories. */
   properties: Properties;
   /** Statistiques calculées par le backend, utilisées pour l'exploration. */
   stats?: NodeStats;
@@ -24,11 +24,13 @@ export interface NodeStats {
   degree: number;
   /** Nombre de voisins distincts par type de relation. */
   degreeByEdgeType?: Record<string, number>;
+  /** Nombre de voisins distincts par catégorie (un voisin à deux catégories compte dans les deux). */
+  degreeByCategory?: Record<string, number>;
 }
 
 export interface GraphEdgeDto {
   id: string;
-  /** Type de relation : DIRIGE, EMPLOIE, VIREMENT... */
+  /** Type de relation : MANDATAIRE, OCCUPATION, ADRESSE... */
   type: string;
   source: string;
   target: string;
@@ -42,10 +44,12 @@ export interface GraphResponse {
 
 export interface SearchHit {
   id: string;
-  type: string;
+  categories: string[];
   label: string;
-  /** Identifiant lisible (n° d'entreprise, IBAN, numéro...). */
+  /** Identifiant lisible (n° d'entreprise, matricule, identifiant de personne...). */
   detail?: string;
+  /** Propriétés du nœud, pour colorer le résultat comme sur le graphe (facultatif). */
+  properties?: Properties;
 }
 
 export interface ExpandRequest {
@@ -58,6 +62,8 @@ export interface ExpandRequest {
   visibleNodeIds: string[];
   /** Ne suivre que ces types de relation (tous si absent). */
   edgeTypes?: string[];
+  /** Ne renvoyer que les voisins de ces catégories (toutes si absent). */
+  nodeCategories?: string[];
   /** Nombre maximum de nouveaux voisins renvoyés. */
   limit?: number;
 }

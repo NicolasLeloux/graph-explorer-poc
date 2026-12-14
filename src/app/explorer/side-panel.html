@@ -1,0 +1,321 @@
+@if (service.sidePanel(); as panel) {
+  <aside class="panel" [attr.aria-label]="title()">
+    <header>
+      <h2>{{ title() }}</h2>
+      <button type="button" class="close" (click)="close()" [attr.aria-label]="'Fermer le panneau ' + title()" title="Fermer">
+        <app-icon [path]="icons.close" [size]="20" />
+      </button>
+    </header>
+
+    @switch (panel) {
+      @case ('filters') {
+        <div class="tabs" role="tablist" aria-label="Filtrer">
+          <button type="button" role="tab" [attr.aria-selected]="filterTab() === 'nodes'" (click)="filterTab.set('nodes')">
+            <app-icon [path]="icons.nodes" [size]="18" />
+            Nœuds
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="filterTab() === 'edges'" (click)="filterTab.set('edges')">
+            <app-icon [path]="icons.edges" [size]="18" />
+            Liens
+          </button>
+        </div>
+        <div class="body">
+          <p class="hint">
+            Désactiver des catégories ou des valeurs de propriété ci-dessous pour les masquer de la visualisation.
+          </p>
+
+          @if (filterTab() === 'nodes') {
+            <ul class="filters">
+              @for (c of categoryRows(); track c.key) {
+                <li>
+                  <div class="row" [class.off]="c.hidden">
+                    @if (c.statuses.length) {
+                      <button
+                        type="button"
+                        class="expander"
+                        (click)="toggleExpanded(c.key)"
+                        [attr.aria-expanded]="expanded().has(c.key)"
+                        [attr.aria-label]="'Valeurs de ' + c.label"
+                      >
+                        <app-icon [path]="expanded().has(c.key) ? icons.open : icons.closed" [size]="18" />
+                      </button>
+                    } @else {
+                      <span class="expander-space"></span>
+                    }
+                    <span class="name" [title]="c.label">{{ shortName(c.label) }}</span>
+                    <span class="num">{{ formatNumber(c.count) }}</span>
+                    <button
+                      type="button"
+                      class="pick"
+                      [disabled]="c.hidden || !c.count"
+                      (click)="service.selectCategory(c.key)"
+                      title="Sélectionner les nœuds"
+                    >
+                      <app-icon [path]="icons.select" [size]="18" />
+                      <span class="sr-only">Sélectionner les nœuds {{ c.label }}</span>
+                    </button>
+                    <label class="lk-switch" [title]="c.hidden ? 'Afficher' : 'Masquer'">
+                      <input
+                        type="checkbox"
+                        [checked]="!c.hidden"
+                        (change)="service.toggleCategory(c.key)"
+                        [attr.aria-label]="'Afficher les nœuds ' + c.label"
+                      />
+                      <span class="track"></span>
+                    </label>
+                  </div>
+                  @if (c.statuses.length && expanded().has(c.key)) {
+                    <ul class="values">
+                      @for (s of c.statuses; track s.value) {
+                        <li class="row sub" [class.off]="s.hidden || c.hidden">
+                          <span class="dot" [style.background]="s.color"></span>
+                          <span class="value">{{ s.label }}</span>
+                          <span class="num">{{ formatNumber(s.count) }}</span>
+                          <button
+                            type="button"
+                            class="pick"
+                            [disabled]="s.hidden || c.hidden || !s.count"
+                            (click)="service.selectStatus(c.key, s.value)"
+                            [title]="'Sélectionner : ' + s.label"
+                          >
+                            <app-icon [path]="icons.select" [size]="18" />
+                            <span class="sr-only">Sélectionner : {{ s.label }}</span>
+                          </button>
+                          <label class="lk-switch">
+                            <input
+                              type="checkbox"
+                              [checked]="!s.hidden"
+                              [disabled]="c.hidden"
+                              (change)="service.toggleValue(c.key, s.value)"
+                              [attr.aria-label]="'Afficher : ' + s.label"
+                            />
+                            <span class="track"></span>
+                          </label>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              } @empty {
+                <li class="empty">Aucun nœud dans la visualisation.</li>
+              }
+            </ul>
+          } @else {
+            <ul class="filters">
+              @for (t of edgeRows(); track t.key) {
+                <li class="row" [class.off]="t.hidden">
+                  <span class="line" [style.background]="t.color"></span>
+                  <span class="value">{{ t.label }}</span>
+                  <span class="num">{{ formatNumber(t.count) }}</span>
+                  <button
+                    type="button"
+                    class="pick"
+                    [disabled]="t.hidden || !t.count"
+                    (click)="service.selectEdgeType(t.key)"
+                    [title]="'Sélectionner les liens ' + t.label"
+                  >
+                    <app-icon [path]="icons.select" [size]="18" />
+                    <span class="sr-only">Sélectionner les liens {{ t.label }}</span>
+                  </button>
+                  <label class="lk-switch">
+                    <input
+                      type="checkbox"
+                      [checked]="!t.hidden"
+                      (change)="service.toggleEdgeType(t.key)"
+                      [attr.aria-label]="'Afficher les liens ' + t.label"
+                    />
+                    <span class="track"></span>
+                  </label>
+                </li>
+              } @empty {
+                <li class="empty">Aucun lien dans la visualisation.</li>
+              }
+            </ul>
+          }
+
+          @if (filteredLabel()) {
+            <div class="filtered">
+              <p>{{ filteredLabel() }}</p>
+              <button type="button" class="text-btn" (click)="service.removeFiltered()">Retirer les éléments filtrés</button>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('style') {
+        <div class="body">
+          <fieldset>
+            <legend>Couleur des nœuds</legend>
+            <div class="segmented">
+              @for (o of colorOptions; track o.value) {
+                <button type="button" [attr.aria-pressed]="options().colorBy === o.value" (click)="setOption('colorBy', o.value)">
+                  {{ o.label }}
+                </button>
+              }
+            </div>
+            <p class="note">
+              @if (options().colorBy === 'status') {
+                Règles du projet : moitié gauche = matricule ONSS, moitié droite = statut BCE.
+              } @else {
+                Une couleur par catégorie, comme les étiquettes des filtres.
+              }
+            </p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Taille des nœuds</legend>
+            <div class="segmented">
+              @for (o of sizeOptions; track o.value) {
+                <button type="button" [attr.aria-pressed]="options().sizeBy === o.value" (click)="setOption('sizeBy', o.value)">
+                  {{ o.label }}
+                </button>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Épaisseur des liens</legend>
+            <div class="segmented">
+              @for (o of widthOptions; track o.value) {
+                <button type="button" [attr.aria-pressed]="options().widthBy === o.value" (click)="setOption('widthBy', o.value)">
+                  {{ o.label }}
+                </button>
+              }
+            </div>
+            @if (options().widthBy === 'count') {
+              <ul class="widths">
+                @for (w of widthSamples; track w.label) {
+                  <li>
+                    <svg width="56" height="16" aria-hidden="true">
+                      <line x1="2" y1="8" x2="54" y2="8" stroke="#7E9B2E" [attr.stroke-width]="w.width" stroke-linecap="round" />
+                    </svg>
+                    {{ w.label }}
+                  </li>
+                }
+              </ul>
+            }
+          </fieldset>
+
+          <fieldset>
+            <legend>Affichage</legend>
+            @for (t of toggles; track t.key) {
+              <label class="toggle">
+                <span>{{ t.label }}</span>
+                <span class="lk-switch">
+                  <input type="checkbox" [checked]="options()[t.key]" (change)="toggle(t.key)" />
+                  <span class="track"></span>
+                </span>
+              </label>
+            }
+          </fieldset>
+        </div>
+      }
+
+      @case ('legend') {
+        <div class="body legend">
+          <section>
+            <h3>Employeurs</h3>
+            <p class="note">
+              Un nœud à la fois <b>Enterprise</b> et <b>NssoEmployer</b> est coupé en deux : le matricule ONSS à gauche,
+              le statut BCE à droite.
+            </p>
+            <div class="halves">
+              <div>
+                <h4>Moitié gauche : matricule</h4>
+                <ul class="swatches">
+                  @for (s of leftStatuses; track s.label) {
+                    <li><span class="dot" [style.background]="s.color"></span>{{ s.label }}</li>
+                  }
+                </ul>
+              </div>
+              <div>
+                <h4>Moitié droite : BCE</h4>
+                <ul class="swatches">
+                  @for (s of rightStatuses; track s.label) {
+                    <li><span class="dot" [style.background]="s.color"></span>{{ s.label }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+            <ul class="cases">
+              @for (c of cases; track $index) {
+                <li>
+                  <app-node-glyph [colors]="c.colors" [icon]="employerIcon" [size]="36" />
+                  <span>
+                    {{ c.matricule }}<br />{{ c.bce }}
+                    @if (c.note) {
+                      <em>{{ c.note }}</em>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section>
+            <h3>Autres catégories</h3>
+            <ul class="cats">
+              @for (c of otherCategories; track c.key) {
+                <li>
+                  <app-node-glyph [colors]="c.colors" [icon]="c.icon" [size]="28" />
+                  <span><b>{{ c.label }}</b><br />{{ c.description }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section>
+            <h3>Relations</h3>
+            <ul class="rels">
+              @for (r of relations; track r.key) {
+                <li>
+                  <svg width="44" height="14" aria-hidden="true">
+                    <line x1="2" y1="7" [attr.x2]="r.directed ? 34 : 42" y2="7" [attr.stroke]="r.color" stroke-width="3" />
+                    @if (r.directed) {
+                      <path d="M33 2 L42 7 L33 12 Z" [attr.fill]="r.color" />
+                    }
+                  </svg>
+                  {{ r.label }}
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section>
+            <h3>Lecture du graphe</h3>
+            <ul class="reading">
+              <li>
+                <span class="sample"><img [src]="badgeSample" alt="" /></span>
+                Nombre de voisins pas encore affichés
+              </li>
+              <li>
+                <span class="sample"><span class="ring"></span></span>
+                Nœud sélectionné (anneau rouge)
+              </li>
+              <li>
+                <span class="sample"><img [src]="pinSample" alt="" /></span>
+                Nœud épinglé : la disposition ne le déplace plus
+              </li>
+              <li>
+                <span class="sample">
+                  <svg width="44" height="14" aria-hidden="true">
+                    <line x1="2" y1="7" x2="42" y2="7" stroke="#2F78C4" stroke-width="3" stroke-dasharray="7 5" />
+                  </svg>
+                </span>
+                Mandat terminé (trait pointillé)
+              </li>
+              <li>
+                <span class="sample">
+                  <svg width="44" height="18" aria-hidden="true">
+                    <line x1="2" y1="9" x2="42" y2="9" stroke="#7E9B2E" stroke-width="10" />
+                  </svg>
+                </span>
+                Trait épais : plusieurs liens regroupés entre deux nœuds
+              </li>
+            </ul>
+          </section>
+        </div>
+      }
+    }
+  </aside>
+}

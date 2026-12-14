@@ -1,14 +1,18 @@
 import { GraphEdgeDto, GraphNodeDto, Properties } from '../graph.models';
 
 /**
- * Jeu de données ENTIÈREMENT FICTIF utilisé par le backend simulé.
+ * Jeu de données ENTIÈREMENT FICTIF utilisé par le backend simulé,
+ * organisé selon les catégories vues dans Linkurious : Enterprise,
+ * NssoEmployer, EstablishmentUnit, Person, Street, DuplicatePersonGroup,
+ * EnterpriseIdentifier.
  *
  * Scénario : un dirigeant enchaîne des sociétés de construction qui font faillite
- * les unes après les autres (mêmes travailleurs, même dépôt, même téléphone),
- * domiciliées dans un centre de domiciliation partagé, avec des flux financiers
- * qui remontent vers une société de gestion et un compte à l'étranger.
+ * les unes après les autres (mêmes travailleurs, même dépôt), domiciliées dans une
+ * même rue. Une fiche personne en double révèle un mandat caché. Une agence
+ * d'intérim (OMNIFLEX INTERIM SA) occupe environ 2 400 travailleurs : c'est le
+ * nœud à plusieurs milliers de liens, pour tester les gros volumes.
  *
- * Les n° d'entreprise et IBAN sont volontairement invalides (clés de contrôle fausses).
+ * Les n° d'entreprise et matricules sont volontairement invalides.
  */
 
 /** Générateur pseudo-aléatoire déterministe : les mêmes données à chaque chargement. */
@@ -29,6 +33,18 @@ function fakeEnterpriseNumber(base: number): string {
   return `${all.slice(0, 4)}.${all.slice(4, 7)}.${all.slice(7)}`;
 }
 
+const fakeNssoNumber = (n: number) => `${String(1_150_000 + n * 7_331).padStart(7, '0')}-${String((n * 37) % 97).padStart(2, '0')}`;
+const fakeUnitNumber = (n: number) => {
+  const d = String(2_100_000_000 + n * 1_234_567);
+  return `${d.slice(0, 1)}.${d.slice(1, 4)}.${d.slice(4, 7)}.${d.slice(7, 10)}`;
+};
+
+/** Agence d'intérim reliée à environ 2 400 travailleurs. */
+export const HUB_ID = 'C17';
+const HUB_WORKERS = 2400;
+/** Dernier trimestre déclaré en DmfA dans les données fictives. */
+const LAST_QUARTER = '2025-09-30';
+
 export interface MockDataset {
   nodes: GraphNodeDto[];
   edges: GraphEdgeDto[];
@@ -36,674 +52,291 @@ export interface MockDataset {
 
 export function createMockDataset(): MockDataset {
   const random = seededRandom(20261214);
+  const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
   const nodes: GraphNodeDto[] = [];
   const edges: GraphEdgeDto[] = [];
   let edgeSeq = 0;
 
-  const node = (id: string, type: string, properties: Properties) =>
-    nodes.push({ id, type, properties });
-
+  const node = (id: string, categories: string[], properties: Properties) => nodes.push({ id, categories, properties });
   const link = (type: string, source: string, target: string, properties: Properties = {}) =>
-    edges.push({ id: `L${String(++edgeSeq).padStart(4, '0')}`, type, source, target, properties });
+    edges.push({ id: `L${String(++edgeSeq).padStart(5, '0')}`, type, source, target, properties });
 
-  // ---------------------------------------------------------------- Entreprises
+  // ---------------------------------------------------------------- Entreprises (BCE) et employeurs (ONSS)
   const company = (
     id: string,
     name: string,
     legalForm: string,
-    creationDate: string,
-    endDate: string | null,
-    situation: string,
-    riskScore: number,
+    startDate: string,
+    end: [string, string] | null,
+    bceStatus: 'ACTIVE' | 'INACTIVE' | 'BANKRUPT',
+    nssoStatus: 'ACTIVE' | 'INACTIVE' | 'CATEGORY_B' | null,
     nace: string,
     jointCommittee: string,
     declaredWorkers: number,
-  ) =>
-    node(id, 'ENTREPRISE', {
+  ) => {
+    const n = Number(id.slice(1));
+    const enterpriseNumber = fakeEnterpriseNumber(7_130_000 + n * 7_919);
+    node(id, nssoStatus ? ['Enterprise', 'NssoEmployer'] : ['Enterprise'], {
       name,
-      enterpriseNumber: fakeEnterpriseNumber(7_130_000 + Number(id.slice(1)) * 7_919),
+      enterpriseNumber,
       legalForm,
-      creationDate,
-      endDate,
-      situation,
-      riskScore,
+      bceStatus,
+      startDate,
+      endDate: end?.[0] ?? null,
+      endReason: end?.[1] ?? null,
       nace,
-      jointCommittee,
-      declaredWorkers,
+      ...(nssoStatus
+        ? { nssoNumber: fakeNssoNumber(n), nssoStatus, nssoRegistration: startDate, jointCommittee, declaredWorkers }
+        : {}),
     });
+    node(`I${id}`, ['EnterpriseIdentifier'], { value: `BE ${enterpriseNumber}`, kind: 'N° de TVA' });
+    link('IDENTIFIANT', id, `I${id}`, { since: startDate });
+  };
 
-  const CONSTRUCTION = '41.201 Construction générale de bâtiments résidentiels';
-  company(
-    'C01',
-    'Bâti-Concept SRL',
-    'SRL',
-    '2014-05-12',
-    '2017-09-28',
-    'FAILLITE',
-    74,
-    CONSTRUCTION,
-    '124 (construction)',
-    14,
-  );
-  company(
-    'C02',
-    'Construct Horizon SRL',
-    'SRL',
-    '2017-10-03',
-    '2020-02-14',
-    'FAILLITE',
-    81,
-    CONSTRUCTION,
-    '124 (construction)',
-    19,
-  );
-  company(
-    'C03',
-    "Rénov'Est SRL",
-    'SRL',
-    '2020-03-02',
-    '2023-06-30',
-    'FAILLITE',
-    86,
-    '43.390 Autres travaux de finition',
-    '124 (construction)',
-    22,
-  );
-  company(
-    'C04',
-    'Novabouw SRL',
-    'SRL',
-    '2023-07-10',
-    null,
-    'SIGNALE',
-    93,
-    CONSTRUCTION,
-    '124 (construction)',
-    26,
-  );
-  company(
-    'C05',
-    'MD Services SRL',
-    'SRL',
-    '2018-01-15',
-    null,
-    'SURVEILLANCE',
-    68,
-    '70.220 Conseil en gestion',
-    '200 (employés)',
-    1,
-  );
-  company(
-    'C06',
-    'Clearview Facilities SA',
-    'SA',
-    '2008-02-01',
-    null,
-    'ACTIF',
-    14,
-    '81.100 Services combinés liés aux bâtiments',
-    '121 (nettoyage)',
-    240,
-  );
-  company(
-    'C07',
-    'Atelier Renard SRL',
-    'SRL',
-    '2016-09-05',
-    null,
-    'ACTIF',
-    9,
-    '43.320 Travaux de menuiserie',
-    '124 (construction)',
-    6,
-  );
-  company(
-    'C08',
-    'TW Sous-Traitance SRL',
-    'SRL',
-    '2017-04-20',
-    null,
-    'SURVEILLANCE',
-    64,
-    '43.999 Autres travaux de construction spécialisés',
-    '124 (construction)',
-    3,
-  );
-  company(
-    'C09',
-    'Euro Domicil SRL',
-    'SRL',
-    '2011-11-11',
-    null,
-    'ACTIF',
-    27,
-    '82.110 Services administratifs combinés de bureau',
-    '200 (employés)',
-    4,
-  );
-  company(
-    'C10',
-    'Alto Trading SRL',
-    'SRL',
-    '2015-06-01',
-    '2021-12-31',
-    'INACTIF',
-    40,
-    '46.900 Commerce de gros non spécialisé',
-    '200 (employés)',
-    0,
-  );
-  company(
-    'C11',
-    'Kappa Logistics SRL',
-    'SRL',
-    '2019-02-14',
-    null,
-    'ACTIF',
-    33,
-    '49.410 Transports routiers de fret',
-    '140 (transport)',
-    12,
-  );
-  company(
-    'C12',
-    'Delta Clean SRL',
-    'SRL',
-    '2021-09-01',
-    null,
-    'SIGNALE',
-    79,
-    '81.210 Nettoyage courant des bâtiments',
-    '121 (nettoyage)',
-    17,
-  );
-  company(
-    'C13',
-    'Orion Invest SA',
-    'SA',
-    '2018-03-30',
-    null,
-    'SURVEILLANCE',
-    58,
-    '64.200 Activités des sociétés holding',
-    '200 (employés)',
-    0,
-  );
-  company(
-    'C14',
-    'Zénith Bouw SRL',
-    'SRL',
-    '2016-01-20',
-    '2019-05-15',
-    'FAILLITE',
-    72,
-    CONSTRUCTION,
-    '124 (construction)',
-    9,
-  );
-  company(
-    'C15',
-    'Groupe Immo Sablon SA',
-    'SA',
-    '2005-04-18',
-    null,
-    'ACTIF',
-    11,
-    '68.100 Marchands de biens immobiliers',
-    '200 (employés)',
-    35,
-  );
-  company(
-    'C16',
-    'Lumen Consulting SRL',
-    'SRL',
-    '2020-10-10',
-    null,
-    'ACTIF',
-    19,
-    '70.220 Conseil en gestion',
-    '200 (employés)',
-    2,
-  );
+  const BUILD = '41.201 Construction générale de bâtiments résidentiels';
+  company('C01', 'BÂTI-CONCEPT SRL', 'SRL', '2014-05-12', ['2017-09-28', 'Faillite'], 'BANKRUPT', 'INACTIVE', BUILD, '124', 14);
+  company('C02', 'CONSTRUCT HORIZON SRL', 'SRL', '2017-10-03', ['2020-02-14', 'Faillite'], 'BANKRUPT', 'ACTIVE', BUILD, '124', 19);
+  company('C03', "RÉNOV'EST SRL", 'SRL', '2020-03-02', ['2023-06-30', 'Faillite'], 'BANKRUPT', 'CATEGORY_B', '43.390 Autres travaux de finition', '124', 22);
+  company('C04', 'NOVABOUW SRL', 'SRL', '2023-07-10', null, 'ACTIVE', 'CATEGORY_B', BUILD, '124', 26);
+  company('C05', 'MD SERVICES SRL', 'SRL', '2018-01-15', null, 'ACTIVE', 'INACTIVE', '70.220 Conseil en gestion', '200', 0);
+  company('C06', 'CLEARVIEW FACILITIES SA', 'SA', '2008-02-01', null, 'ACTIVE', 'ACTIVE', '81.100 Services combinés liés aux bâtiments', '121', 240);
+  company('C07', 'ATELIER RENARD SRL', 'SRL', '2016-09-05', null, 'ACTIVE', 'ACTIVE', '43.320 Travaux de menuiserie', '124', 6);
+  company('C08', 'TW SOUS-TRAITANCE SRL', 'SRL', '2017-04-20', null, 'ACTIVE', 'ACTIVE', '43.999 Autres travaux de construction spécialisés', '124', 3);
+  company('C09', 'EURO DOMICIL SRL', 'SRL', '2011-11-11', null, 'ACTIVE', 'ACTIVE', '82.110 Services administratifs combinés de bureau', '200', 4);
+  company('C10', 'ALTO TRADING SRL', 'SRL', '2015-06-01', ['2021-12-31', "Radiation d'office"], 'INACTIVE', 'INACTIVE', '46.900 Commerce de gros non spécialisé', '200', 0);
+  company('C11', 'KAPPA LOGISTICS SRL', 'SRL', '2019-02-14', null, 'ACTIVE', 'ACTIVE', '49.410 Transports routiers de fret', '140', 12);
+  company('C12', 'DELTA CLEAN SRL', 'SRL', '2021-09-01', null, 'ACTIVE', 'CATEGORY_B', '81.210 Nettoyage courant des bâtiments', '121', 17);
+  company('C13', 'ORION INVEST SA', 'SA', '2018-03-30', null, 'ACTIVE', null, '64.200 Activités des sociétés holding', '', 0);
+  company('C14', 'ZÉNITH BOUW SRL', 'SRL', '2016-01-20', ['2019-05-15', 'Faillite'], 'BANKRUPT', 'INACTIVE', BUILD, '124', 9);
+  company('C15', 'GROUPE IMMO SABLON SA', 'SA', '2005-04-18', null, 'ACTIVE', 'ACTIVE', '68.100 Marchands de biens immobiliers', '200', 35);
+  company('C16', 'LUMEN CONSULTING SRL', 'SRL', '2020-10-10', null, 'ACTIVE', 'ACTIVE', '70.220 Conseil en gestion', '200', 2);
+  company(HUB_ID, 'OMNIFLEX INTERIM SA', 'SA', '2009-03-02', null, 'ACTIVE', 'ACTIVE', '78.200 Mise à disposition de personnel', '322', HUB_WORKERS);
 
   // ---------------------------------------------------------------- Personnes
-  const person = (
-    id: string,
-    firstName: string,
-    lastName: string,
-    birthYear: number,
-    quality: string,
-    situation: string,
-    riskScore: number,
-  ) =>
-    node(id, 'PERSONNE', {
-      firstName,
-      lastName,
-      personId: `P-${String(1000 + Number(id.slice(1)) * 37).padStart(5, '0')}`,
-      birthYear,
-      quality,
-      situation,
-      riskScore,
-    });
+  const person = (id: string, lastName: string, firstName: string, birthYear: number) =>
+    node(id, ['Person'], { lastName, firstName, birthYear, personId: `P-${String(10_000 + nodes.length * 37).padStart(6, '0')}` });
 
-  person('P01', 'Marc', 'Delvaux', 1974, 'Dirigeant', 'SIGNALE', 88);
-  person('P02', 'Sophie', 'Lambert', 1981, 'Dirigeante', 'SURVEILLANCE', 67);
-  person('P03', 'Kevin', 'Janssens', 1979, 'Dirigeant', 'SURVEILLANCE', 59);
-  person('P04', 'Lucie', 'Renard', 1986, 'Dirigeante', 'ACTIF', 9);
-  person('P05', 'Thomas', 'Wouters', 1983, 'Dirigeant', 'SURVEILLANCE', 62);
-  person('P06', 'Nathalie', 'Dubois', 1969, 'Dirigeante', 'ACTIF', 22);
-  person('P07', 'Pieter', 'De Smet', 1972, 'Dirigeant', 'ACTIF', 31);
-  person('P08', 'Isabelle', 'Mertens', 1977, 'Dirigeante', 'ACTIF', 18);
-  person('P09', 'Olivier', 'Leroy', 1965, 'Dirigeant', 'ACTIF', 6);
-  person('P10', 'Hélène', 'Moreau', 1970, 'Dirigeante', 'ACTIF', 5);
+  person('P01', 'DELVAUX', 'Marc', 1974);
+  person('P01B', 'DELVEAUX', 'Marc', 1974);
+  person('P02', 'LAMBERT', 'Sophie', 1981);
+  person('P03', 'JANSSENS', 'Kevin', 1979);
+  person('P04', 'RENARD', 'Lucie', 1986);
+  person('P05', 'WOUTERS', 'Thomas', 1983);
+  person('P06', 'DUBOIS', 'Nathalie', 1969);
+  person('P07', 'DE SMET', 'Pieter', 1972);
+  person('P08', 'MERTENS', 'Isabelle', 1977);
+  person('P09', 'LEROY', 'Olivier', 1965);
+  person('P10', 'MOREAU', 'Hélène', 1970);
+  person('P11', 'VERHAEGEN', 'Joris', 1968);
 
-  const workers: [string, string, string, number][] = [
-    ['W01', 'Julien', 'Martin', 1990],
-    ['W02', 'Sarah', 'Jacobs', 1993],
-    ['W03', 'Youssef', 'El Amrani', 1988],
-    ['W04', 'Laura', 'Claes', 1995],
-    ['W05', 'Antoine', 'Petit', 1991],
-    ['W06', 'Emma', 'Willems', 1987],
-    ['W07', 'David', 'Goossens', 1984],
-    ['W08', 'Inès', 'Ferreira', 1996],
-    ['W09', 'Maxime', 'Dupont', 1998],
-    ['W10', 'Lisa', 'Maes', 1994],
-    ['W11', 'Rui', 'Carvalho', 1989],
-    ['W12', 'Bart', 'Vermeulen', 1982],
-    ['W13', 'Chloé', 'Simon', 1997],
-    ['W14', 'Adrien', 'Lejeune', 1992],
-    ['W15', 'Fatima', 'Ouali', 1990],
-    ['W16', 'Stijn', 'Peeters', 1986],
-    ['W17', 'Manon', 'Laurent', 1993],
-    ['W18', 'Grégory', 'Hermans', 1980],
+  const workers: [string, string, number][] = [
+    ['MARTIN', 'Julien', 1990],
+    ['JACOBS', 'Sarah', 1993],
+    ['EL AMRANI', 'Youssef', 1988],
+    ['CLAES', 'Laura', 1995],
+    ['PETIT', 'Antoine', 1991],
+    ['WILLEMS', 'Emma', 1987],
+    ['GOOSSENS', 'David', 1984],
+    ['FERREIRA', 'Inès', 1996],
+    ['DUPONT', 'Maxime', 1998],
+    ['MAES', 'Lisa', 1994],
+    ['CARVALHO', 'Rui', 1989],
+    ['VERMEULEN', 'Bart', 1982],
+    ['SIMON', 'Chloé', 1997],
+    ['LEJEUNE', 'Adrien', 1992],
+    ['OUALI', 'Fatima', 1990],
+    ['PEETERS', 'Stijn', 1986],
+    ['LAURENT', 'Manon', 1993],
+    ['HERMANS', 'Grégory', 1980],
   ];
-  for (const [id, first, last, year] of workers) {
-    person(
-      id.replace('W', 'P1'),
-      first,
-      last,
-      year,
-      'Travailleur',
-      'ACTIF',
-      5 + Math.round(random() * 20),
-    );
-  }
-  /** Les travailleurs ont des ids P1xx (W01 -> P101). */
+  /** Les travailleurs du scénario ont des ids P101 à P118. */
   const W = (n: number) => `P1${String(n).padStart(2, '0')}`;
+  workers.forEach(([last, first, year], i) => person(W(i + 1), last, first, year));
 
-  // ---------------------------------------------------------------- Adresses
-  const address = (
-    id: string,
-    street: string,
-    postalCode: string,
-    municipality: string,
-    addressType: string,
-    situation: string,
-    riskScore: number,
-  ) => node(id, 'ADRESSE', { street, postalCode, municipality, addressType, situation, riskScore });
-
-  address(
-    'A01',
-    'Rue des Bateliers 24',
-    '1000',
-    'Bruxelles',
-    'Centre de domiciliation',
-    'SURVEILLANCE',
-    71,
-  );
-  address(
-    'A02',
-    'Chaussée de Mons 512',
-    '1070',
-    'Anderlecht',
-    "Dépôt / siège d'exploitation",
-    'SIGNALE',
-    77,
-  );
-  address('A03', 'Drève des Châtaigniers 9', '1410', 'Waterloo', 'Résidentielle', 'ACTIF', 20);
-  address('A04', 'Rue du Moulin 3', '5000', 'Namur', 'Résidentielle', 'ACTIF', 12);
-  address('A05', 'Avenue de la Clairière 15', '1170', 'Watermael-Boitsfort', 'Bureaux', 'ACTIF', 5);
-  address('A06', "Rue de l'Industrie 7", '4000', 'Liège', 'Atelier', 'ACTIF', 4);
-  address('A07', 'Industrieweg 40', '2800', 'Mechelen', 'Bureaux', 'ACTIF', 30);
-  address('A08', 'Kerkstraat 12', '2000', 'Antwerpen', 'Résidentielle', 'ACTIF', 10);
-  address(
-    'A09',
-    'Rue Haute 300',
-    '1000',
-    'Bruxelles',
-    'Résidentielle (suroccupation)',
-    'SURVEILLANCE',
-    63,
-  );
-  address('A10', "Boulevard de l'Europe 120", '1300', 'Wavre', 'Bureaux', 'ACTIF', 3);
-
-  // ---------------------------------------------------------------- Comptes
-  const account = (
-    id: string,
-    iban: string,
-    bank: string,
-    openingDate: string,
-    closingDate: string | null,
-    situation: string,
-    riskScore: number,
-  ) => node(id, 'COMPTE', { iban, bank, openingDate, closingDate, situation, riskScore });
-
-  account('B01', 'BE00 0631 0000 4401', 'Banque Alpha', '2023-07-20', null, 'SIGNALE', 90);
-  account('B02', 'BE00 0631 0000 1802', 'Banque Alpha', '2018-02-01', null, 'SURVEILLANCE', 70);
-  account('B03', 'BE00 0880 0000 7403', 'Banque Beta', '2002-06-12', null, 'SURVEILLANCE', 61);
-  account('B04', 'BE00 0730 0000 2004', 'Banque Gamma', '2020-03-10', '2023-07-31', 'INACTIF', 72);
-  account('B05', 'BE00 0730 0000 1705', 'Banque Gamma', '2017-10-15', '2020-03-15', 'INACTIF', 69);
-  account('B06', 'BE00 0910 0000 1706', 'Banque Delta', '2017-05-02', null, 'SURVEILLANCE', 74);
-  account('B07', 'BE00 0880 0000 0807', 'Banque Beta', '2008-02-15', null, 'ACTIF', 6);
-  account('B08', 'BE00 0631 0000 0508', 'Banque Alpha', '2005-05-02', null, 'ACTIF', 4);
-  account('B09', 'BE00 0910 0000 8109', 'Banque Delta', '2009-09-01', null, 'ACTIF', 35);
-  account(
-    'B10',
-    'LU00 0019 0000 0010',
-    'Banque Epsilon (Luxembourg)',
-    '2018-04-12',
-    null,
-    'SIGNALE',
-    84,
-  );
-  account('B11', 'BE00 0730 0000 1411', 'Banque Gamma', '2016-02-01', '2019-06-01', 'INACTIF', 60);
-  account('B12', 'BE00 0880 0000 1412', 'Banque Beta', '2014-05-20', '2017-10-10', 'INACTIF', 58);
-
-  // ---------------------------------------------------------------- Téléphones
-  node('T01', 'TELEPHONE', {
-    number: '+32 400 11 22 33',
-    lineType: 'Mobile',
-    situation: 'SIGNALE',
-    riskScore: 82,
+  // ---------------------------------------------------------------- Doublons de personnes
+  node('D01', ['DuplicatePersonGroup'], {
+    label: 'DOUBLON DELVAUX MARC',
+    criterion: 'Nom proche, même année de naissance, même adresse',
+    records: 2,
   });
-  node('T02', 'TELEPHONE', {
-    number: '+32 2 000 45 67',
-    lineType: 'Fixe',
-    situation: 'ACTIF',
-    riskScore: 15,
-  });
-  node('T03', 'TELEPHONE', {
-    number: '+32 400 98 76 54',
-    lineType: 'Mobile',
-    situation: 'SURVEILLANCE',
-    riskScore: 55,
-  });
+  link('DOUBLON', 'P01', 'D01', { similarity: 'Nom identique à 1 lettre près' });
+  link('DOUBLON', 'P01B', 'D01', { similarity: 'Nom identique à 1 lettre près' });
 
   // ---------------------------------------------------------------- Mandats
-  const manages = (
-    p: string,
-    c: string,
-    role: string,
-    startDate: string,
-    endDate: string | null = null,
-  ) => link('DIRIGE', p, c, { role, startDate, endDate });
+  const mandate = (p: string, c: string, fn: string, startDate: string, endDate: string | null = null) =>
+    link('MANDATAIRE', p, c, { function: fn, startDate, endDate });
 
-  manages('P01', 'C01', 'Gérant', '2014-05-12', '2017-09-28');
-  manages('P01', 'C02', 'Gérant', '2017-10-03', '2020-02-14');
-  manages('P01', 'C03', 'Administrateur', '2020-03-02', '2023-06-30');
-  manages('P01', 'C04', 'Gérant', '2023-07-10');
-  manages('P01', 'C05', 'Gérant', '2018-01-15');
-  manages('P02', 'C02', 'Gérante', '2018-06-01', '2020-02-14');
-  manages('P02', 'C03', 'Gérante', '2020-03-02', '2023-06-30');
-  manages('P02', 'C12', 'Gérante', '2021-09-01');
-  manages('P03', 'C01', 'Administrateur', '2015-01-10', '2017-09-28');
-  manages('P03', 'C14', 'Gérant', '2016-01-20', '2019-05-15');
-  manages('P04', 'C07', 'Gérante', '2016-09-05');
-  manages('P05', 'C08', 'Gérant', '2017-04-20');
-  manages('P06', 'C09', 'Gérante', '2011-11-11');
-  manages('P06', 'C16', 'Administratrice', '2020-10-10');
-  manages('P07', 'C11', 'Gérant', '2019-02-14');
-  manages('P07', 'C13', 'Administrateur délégué', '2018-03-30');
-  manages('P08', 'C10', 'Gérante', '2015-06-01', '2021-12-31');
-  manages('P09', 'C06', 'Administrateur délégué', '2012-01-01');
-  manages('P10', 'C15', 'Administratrice déléguée', '2005-04-18');
+  mandate('P01', 'C01', 'Gérant', '2014-05-12', '2017-09-28');
+  mandate('P01', 'C02', 'Gérant', '2017-10-03', '2020-02-14');
+  mandate('P01', 'C03', 'Administrateur', '2020-03-02', '2023-06-30');
+  mandate('P01', 'C04', 'Gérant', '2023-07-10');
+  mandate('P01', 'C05', 'Gérant', '2018-01-15');
+  mandate('P01B', 'C14', 'Administrateur', '2016-01-20', '2019-05-15');
+  mandate('P02', 'C02', 'Gérante', '2018-06-01', '2020-02-14');
+  mandate('P02', 'C03', 'Gérante', '2020-03-02', '2023-06-30');
+  mandate('P02', 'C12', 'Gérante', '2021-09-01');
+  mandate('P03', 'C01', 'Administrateur', '2015-01-10', '2017-09-28');
+  mandate('P03', 'C14', 'Gérant', '2016-01-20', '2019-05-15');
+  mandate('P04', 'C07', 'Gérante', '2016-09-05');
+  mandate('P05', 'C08', 'Gérant', '2017-04-20');
+  mandate('P06', 'C09', 'Gérante', '2011-11-11');
+  mandate('P06', 'C16', 'Administratrice', '2020-10-10');
+  mandate('P07', 'C11', 'Gérant', '2019-02-14');
+  mandate('P07', 'C13', 'Administrateur délégué', '2018-03-30');
+  mandate('P08', 'C10', 'Gérante', '2015-06-01', '2021-12-31');
+  mandate('P09', 'C06', 'Administrateur délégué', '2012-01-01');
+  mandate('P10', 'C15', 'Administratrice déléguée', '2005-04-18');
+  mandate('P11', HUB_ID, 'Administrateur délégué', '2009-03-02');
 
-  // ---------------------------------------------------------------- Emplois
-  const job = (
-    c: string,
-    w: string,
-    contractType: string,
-    startDate: string,
-    endDate: string | null = null,
-    occupation = 'Ouvrier',
-  ) => link('EMPLOIE', c, w, { contractType, occupation, startDate, endDate });
+  // ---------------------------------------------------------------- Occupations DmfA : un lien par trimestre déclaré
+  const quarterIndex = (iso: string) => Number(iso.slice(0, 4)) * 4 + Math.floor((Number(iso.slice(5, 7)) - 1) / 3);
+  const lastQuarter = quarterIndex(LAST_QUARTER);
+  const quarterLabel = (q: number) => `${Math.floor(q / 4)}-T${(q % 4) + 1}`;
+  const occupation = (c: string, w: string, start: string, end: string | null, workerClass = 'Ouvrier') => {
+    const to = Math.min(end ? quarterIndex(end) : lastQuarter, lastQuarter);
+    for (let q = quarterIndex(start); q <= to; q++) {
+      link('OCCUPATION', w, c, { quarter: quarterLabel(q), workerClass, days: 48 + Math.floor(random() * 18) });
+    }
+  };
 
   // Les mêmes travailleurs passent d'une société à la suivante après chaque faillite.
-  const chain: [number, string[]][] = [
-    [1, ['C01', 'C02', 'C03', 'C04']],
-    [2, ['C02', 'C03', 'C04']],
-    [3, ['C01', 'C02', 'C03']],
-    [4, ['C02', 'C03', 'C04']],
-    [6, ['C01', 'C02', 'C03', 'C04']],
-    [7, ['C03', 'C04']],
-    [8, ['C02', 'C03', 'C04']],
-  ];
   const period: Record<string, [string, string | null]> = {
     C01: ['2015-03-02', '2017-09-28'],
     C02: ['2017-10-09', '2020-02-14'],
     C03: ['2020-03-09', '2023-06-30'],
     C04: ['2023-07-17', null],
   };
+  const chain: [number, string[]][] = [
+    [1, ['C01', 'C02', 'C03', 'C04']],
+    [2, ['C02', 'C03', 'C04']],
+    [3, ['C01', 'C02', 'C03', 'C04']],
+    [4, ['C02', 'C03', 'C04']],
+    [6, ['C01', 'C02', 'C03', 'C04']],
+    [7, ['C03', 'C04']],
+    [8, ['C02', 'C03', 'C04']],
+  ];
   for (const [n, companies] of chain) {
-    for (const c of companies) {
-      const [start, end] = period[c];
-      job(c, W(n), 'CDI', start, end);
+    for (const c of companies) occupation(c, W(n), period[c][0], period[c][1]);
+  }
+  occupation('C03', W(5), '2020-03-09', '2023-06-30');
+  occupation('C04', W(5), '2023-07-17', '2024-09-30');
+  occupation('C04', W(9), '2025-02-03', null);
+  occupation('C04', W(10), '2023-09-04', '2024-08-30', 'Employé');
+  occupation('C12', W(10), '2024-09-02', null, 'Employé');
+  occupation('C08', W(7), '2017-05-02', '2020-03-31');
+  occupation('C08', W(11), '2018-01-08', null);
+  occupation('C08', W(12), '2019-04-01', '2019-12-20');
+  occupation('C11', W(12), '2020-01-06', null);
+  occupation('C12', W(13), '2021-10-04', null);
+  occupation('C12', W(14), '2022-01-03', null);
+  occupation('C12', W(15), '2021-11-08', null);
+  occupation('C02', W(16), '2017-10-09', '2019-08-30');
+  occupation('C07', W(16), '2019-09-02', null);
+  occupation('C01', W(17), '2015-06-01', '2016-12-30');
+  occupation('C14', W(17), '2017-01-09', '2019-05-15');
+  occupation('C07', W(17), '2019-06-03', null);
+  occupation('C06', W(18), '2021-03-01', null, 'Employé');
+  // Missions d'intérim : relient le scénario à l'agence OMNIFLEX.
+  occupation(HUB_ID, W(3), '2023-01-02', '2023-06-30');
+  occupation(HUB_ID, W(9), '2024-03-04', '2024-12-20');
+  occupation(HUB_ID, W(12), '2019-01-07', '2019-03-29');
+
+  // ---------------------------------------------------------------- Rues et adresses
+  const street = (id: string, streetName: string, postalCode: string, municipality: string) =>
+    node(id, ['Street'], { streetName, postalCode, municipality });
+  const address = (entity: string, s: string, addressType: string, number: string, since: string) =>
+    link('ADRESSE', entity, s, { addressType, number, since });
+
+  street('S01', 'RUE DES BATELIERS', '1000', 'BRUXELLES');
+  street('S02', 'CHAUSSÉE DE MONS', '1070', 'ANDERLECHT');
+  street('S03', 'DRÈVE DES CHÂTAIGNIERS', '1410', 'WATERLOO');
+  street('S04', 'RUE DU MOULIN', '5000', 'NAMUR');
+  street('S05', 'AVENUE DE LA CLAIRIÈRE', '1170', 'WATERMAEL-BOITSFORT');
+  street('S06', "RUE DE L'INDUSTRIE", '4000', 'LIÈGE');
+  street('S07', 'INDUSTRIEWEG', '2800', 'MECHELEN');
+  street('S08', 'KERKSTRAAT', '2000', 'ANTWERPEN');
+  street('S09', 'RUE HAUTE', '1000', 'BRUXELLES');
+  street('S10', "BOULEVARD DE L'EUROPE", '1300', 'WAVRE');
+  street('S11', 'RUE DES TANNEURS', '1000', 'BRUXELLES');
+
+  for (const c of ['C02', 'C03', 'C04', 'C05', 'C09', 'C10', 'C11', 'C12', 'C13', 'C14', 'C16']) {
+    address(c, 'S01', 'Siège social', '24', String(nodes.find((n) => n.id === c)!.properties['startDate']));
+  }
+  address('C01', 'S03', 'Siège social', '9', '2014-05-12');
+  address('C06', 'S05', 'Siège social', '15', '2008-02-01');
+  address('C07', 'S06', 'Siège social', '7', '2016-09-05');
+  address('C08', 'S07', 'Siège social', '40', '2017-04-20');
+  address('C15', 'S10', 'Siège social', '120', '2005-04-18');
+  address(HUB_ID, 'S11', 'Siège social', '58', '2009-03-02');
+  address('P01', 'S03', 'Domicile', '9', '2009-04-01');
+  address('P01B', 'S03', 'Domicile', '9', '2009-04-01');
+  address('P02', 'S04', 'Domicile', '3', '2012-08-15');
+  address('P03', 'S08', 'Domicile', '12', '2010-02-01');
+  for (const n of [1, 4, 11, 14, 16]) address(W(n), 'S09', 'Domicile', '300', '2021-05-01');
+
+  // ---------------------------------------------------------------- Unités d'établissement
+  let unitSeq = 0;
+  const unit = (id: string, c: string, name: string, activity: string, s: string, number: string, startDate: string) => {
+    node(id, ['EstablishmentUnit'], { name, unitNumber: fakeUnitNumber(++unitSeq), activity, startDate, endDate: null });
+    link('UNITE', c, id, { since: startDate });
+    address(id, s, "Unité d'établissement", number, startDate);
+  };
+  unit('U01', 'C01', 'BÂTI-CONCEPT - DÉPÔT', 'Dépôt de matériaux', 'S02', '512', '2014-06-01');
+  unit('U02', 'C02', 'CONSTRUCT HORIZON - DÉPÔT', 'Dépôt de matériaux', 'S02', '512', '2017-10-15');
+  unit('U03', 'C03', "RÉNOV'EST - DÉPÔT", 'Dépôt de matériaux', 'S02', '512', '2020-03-15');
+  unit('U04', 'C04', 'NOVABOUW - DÉPÔT', 'Dépôt de matériaux', 'S02', '512', '2023-07-20');
+  unit('U05', 'C14', 'ZÉNITH BOUW - DÉPÔT', 'Dépôt de matériaux', 'S02', '512', '2016-02-01');
+  unit('U06', 'C06', "CLEARVIEW - SIÈGE D'EXPLOITATION", 'Services aux bâtiments', 'S05', '15', '2008-02-01');
+  unit('U07', 'C07', 'ATELIER RENARD', 'Menuiserie', 'S06', '7', '2016-09-05');
+  unit('U08', 'C08', 'TW SOUS-TRAITANCE - BUREAU', 'Bureau', 'S07', '40', '2017-04-20');
+  unit('U09', 'C11', 'KAPPA LOGISTICS - ENTREPÔT', 'Entrepôt', 'S07', '52', '2019-03-01');
+  unit('U10', 'C12', 'DELTA CLEAN - LOCAL TECHNIQUE', 'Local technique', 'S09', '298', '2021-09-15');
+  unit('U11', 'C15', 'GROUPE IMMO SABLON - BUREAUX', 'Bureaux', 'S10', '120', '2005-04-18');
+  unit('U12', HUB_ID, 'OMNIFLEX - AGENCE BRUXELLES', "Agence d'intérim", 'S11', '58', '2009-03-02');
+  unit('U13', HUB_ID, 'OMNIFLEX - AGENCE LIÈGE', "Agence d'intérim", 'S06', '88', '2014-09-01');
+
+  // ---------------------------------------------------------------- Travailleurs intérimaires : le nœud à milliers de liens
+  const FIRST = [
+    'Adam', 'Alice', 'Amine', 'Anna', 'Arthur', 'Aya', 'Bram', 'Camille', 'Chloé', 'Daan', 'David', 'Elena', 'Elias',
+    'Emma', 'Enzo', 'Eva', 'Fatou', 'Finn', 'Hanna', 'Hugo', 'Inès', 'Ismaël', 'Jade', 'Jan', 'Jonas', 'Julie', 'Kenza',
+    'Lars', 'Léa', 'Liam', 'Lina', 'Louis', 'Lucas', 'Maria', 'Marie', 'Mathis', 'Mila', 'Mohamed', 'Nathan', 'Nina',
+    'Noah', 'Nora', 'Olivia', 'Omar', 'Pablo', 'Paul', 'Rania', 'Robin', 'Romy', 'Sam', 'Sara', 'Simon', 'Sofia', 'Tom',
+    'Victor', 'Wout', 'Yasmine', 'Zoé',
+  ];
+  const LAST = [
+    'BAERT', 'BENALI', 'BOSMANS', 'CLAES', 'COLLARD', 'COPPENS', 'DE BACKER', 'DE CLERCQ', 'DE VOS', 'DEMIR', 'DIALLO',
+    'DUBOIS', 'DUMONT', 'ESPOSITO', 'FONTAINE', 'GERARD', 'GOOSSENS', 'HENRY', 'HUBERT', 'IONESCU', 'JACOBS', 'JANSEN',
+    'KOWALSKI', 'LAMBRECHTS', 'LECLERCQ', 'LEMAIRE', 'MAES', 'MARCHAL', 'MATHIEU', 'MERTENS', 'MICHIELS', 'NGUYEN',
+    'NOWAK', 'PEETERS', 'PEREIRA', 'POPESCU', 'RENIER', 'ROSSI', 'SCHMITZ', 'SILVA', 'STEVENS', 'THIRY', 'VAN DAMME',
+    'VANDENBERGHE', 'VERBEKE', 'WAUTERS', 'WOUTERS', 'YILMAZ',
+  ];
+  const firstHubQuarter = quarterIndex('2021-01-01');
+  for (let i = 1; i <= HUB_WORKERS; i++) {
+    const id = `H${String(i).padStart(4, '0')}`;
+    node(id, ['Person'], {
+      lastName: pick(LAST),
+      firstName: pick(FIRST),
+      birthYear: 1962 + Math.floor(random() * 42),
+      personId: `P-${String(200_000 + i * 13).padStart(6, '0')}`,
+    });
+    const start = firstHubQuarter + Math.floor(random() * (lastQuarter - firstHubQuarter));
+    const missions = 1 + Math.floor(random() * 4);
+    const workerClass = random() < 0.7 ? 'Ouvrier' : 'Employé';
+    for (let q = start; q < start + missions && q <= lastQuarter; q++) {
+      link('OCCUPATION', id, HUB_ID, { quarter: quarterLabel(q), workerClass, days: 5 + Math.floor(random() * 55) });
     }
   }
-  // Contrats successifs avec la même société : plusieurs liens entre deux nœuds.
-  job('C04', W(3), 'CDD', '2023-07-17', '2023-12-22');
-  job('C04', W(3), 'CDD', '2024-01-08', '2024-06-28');
-  job('C04', W(3), 'CDI', '2024-07-01');
-  job('C03', W(5), 'CDD', '2020-03-09', '2020-12-31');
-  job('C03', W(5), 'CDD', '2021-02-01', '2021-07-30');
-  job('C03', W(5), 'CDI', '2021-08-02', '2023-06-30');
-  job('C04', W(5), 'CDD', '2023-07-17', '2024-01-31');
-  job('C04', W(5), 'CDD', '2024-02-05', '2024-09-30');
-  job('C04', W(9), 'Intérim', '2024-03-04', '2024-05-31');
-  job('C04', W(9), 'Intérim', '2024-09-02', '2024-12-20');
-  job('C04', W(9), 'CDD', '2025-02-03');
-  job('C04', W(10), 'CDD', '2023-09-04', '2024-08-30', 'Employée');
-  job('C12', W(10), 'CDI', '2024-09-02', null, 'Employée');
-  job('C08', W(7), 'CDI', '2017-05-02', '2020-03-31');
-  job('C08', W(11), 'CDI', '2018-01-08');
-  job('C08', W(12), 'CDD', '2019-04-01', '2019-12-20');
-  job('C11', W(12), 'CDI', '2020-01-06', null, 'Chauffeur');
-  job('C12', W(13), 'CDI', '2021-10-04', null, 'Technicienne de surface');
-  job('C12', W(14), 'CDD', '2022-01-03', '2022-06-30', 'Technicien de surface');
-  job('C12', W(14), 'CDI', '2022-07-01', null, 'Technicien de surface');
-  job('C12', W(15), 'CDI', '2021-11-08', null, 'Technicienne de surface');
-  job('C02', W(16), 'CDI', '2017-10-09', '2019-08-30');
-  job('C07', W(16), 'CDI', '2019-09-02', null, 'Menuisier');
-  job('C01', W(17), 'CDI', '2015-06-01', '2016-12-30');
-  job('C14', W(17), 'CDI', '2017-01-09', '2019-05-15');
-  job('C07', W(17), 'CDI', '2019-06-03', null, 'Menuisière');
-  job('C06', W(18), 'CDI', '2012-03-01', null, 'Responsable technique');
 
-  // ---------------------------------------------------------------- Adresses
-  const located = (entity: string, a: string, addressType: string, since: string) =>
-    link('SIEGE', entity, a, { addressType, since });
-
-  located('C01', 'A03', 'Siège social', '2014-05-12');
-  located('C01', 'A02', "Siège d'exploitation", '2014-05-12');
-  located('C02', 'A01', 'Siège social', '2017-10-03');
-  located('C02', 'A02', "Siège d'exploitation", '2017-10-03');
-  located('C03', 'A01', 'Siège social', '2020-03-02');
-  located('C03', 'A02', "Siège d'exploitation", '2020-03-02');
-  located('C04', 'A01', 'Siège social', '2023-07-10');
-  located('C04', 'A02', "Siège d'exploitation", '2023-07-10');
-  located('C05', 'A01', 'Siège social', '2018-01-15');
-  located('C06', 'A05', 'Siège social', '2008-02-01');
-  located('C07', 'A06', 'Siège social', '2016-09-05');
-  located('C08', 'A07', 'Siège social', '2017-04-20');
-  located('C09', 'A01', 'Siège social', '2011-11-11');
-  located('C10', 'A01', 'Siège social', '2015-06-01');
-  located('C11', 'A01', 'Siège social', '2019-02-14');
-  located('C12', 'A01', 'Siège social', '2021-09-01');
-  located('C13', 'A01', 'Siège social', '2018-03-30');
-  located('C14', 'A01', 'Siège social', '2016-01-20');
-  located('C14', 'A02', "Siège d'exploitation", '2016-01-20');
-  located('C15', 'A10', 'Siège social', '2005-04-18');
-  located('C16', 'A01', 'Siège social', '2020-10-10');
-  located('P01', 'A03', 'Domicile', '2009-04-01');
-  located('P02', 'A04', 'Domicile', '2012-08-15');
-  located('P03', 'A08', 'Domicile', '2010-02-01');
-  for (const n of [1, 4, 11, 14, 16]) {
-    located(W(n), 'A09', 'Domicile', '2021-05-01');
-  }
-
-  // ---------------------------------------------------------------- Titulaires
-  const holds = (entity: string, b: string, role: string, since: string) =>
-    link('TITULAIRE', entity, b, { role, since });
-
-  holds('C04', 'B01', 'Titulaire', '2023-07-20');
-  holds('P01', 'B01', 'Mandataire', '2023-07-20');
-  holds('C05', 'B02', 'Titulaire', '2018-02-01');
-  holds('P01', 'B02', 'Mandataire', '2018-02-01');
-  holds('P01', 'B03', 'Titulaire', '2002-06-12');
-  holds('C03', 'B04', 'Titulaire', '2020-03-10');
-  holds('C02', 'B05', 'Titulaire', '2017-10-15');
-  holds('C08', 'B06', 'Titulaire', '2017-05-02');
-  holds('C06', 'B07', 'Titulaire', '2008-02-15');
-  holds('C15', 'B08', 'Titulaire', '2005-05-02');
-  holds('P02', 'B09', 'Titulaire', '2009-09-01');
-  holds('C13', 'B10', 'Titulaire', '2018-04-12');
-  holds('C14', 'B11', 'Titulaire', '2016-02-01');
-  holds('C01', 'B12', 'Titulaire', '2014-05-20');
-
-  // ---------------------------------------------------------------- Téléphones
-  const uses = (entity: string, t: string, since: string) => link('UTILISE', entity, t, { since });
-  for (const c of ['C01', 'C02', 'C03', 'C04']) uses(c, 'T01', period[c][0]);
-  uses('P01', 'T01', '2013-01-01');
-  for (const c of ['C09', 'C11', 'C13', 'C16']) uses(c, 'T02', '2019-01-01');
-  uses('P02', 'T03', '2016-03-01');
-  uses('C12', 'T03', '2021-09-01');
-  uses('C05', 'T03', '2018-01-15');
-
-  // ---------------------------------------------------------------- Virements
-  const day = 86_400_000;
-  const transfers = (
-    from: string,
-    to: string,
-    count: number,
-    start: string,
-    end: string,
-    min: number,
-    max: number,
-    reference: (i: number) => string,
-  ) => {
-    const t0 = Date.parse(start);
-    const t1 = Date.parse(end);
-    const dates = Array.from(
-      { length: count },
-      () => t0 + Math.floor(random() * ((t1 - t0) / day)) * day,
-    ).sort((a, b) => a - b);
-    dates.forEach((d, i) => {
-      const amount = Math.round((min + random() * (max - min)) / 50) * 50;
-      link('VIREMENT', from, to, {
-        date: new Date(d).toISOString().slice(0, 10),
-        amount,
-        reference: reference(i + 1),
-      });
-    });
-  };
-
-  const invoice = (prefix: string) => (i: number) => `Facture ${prefix}-${String(100 + i * 7)}`;
-  transfers('B07', 'B01', 6, '2023-09-01', '2025-10-31', 18_000, 65_000, invoice('NB'));
-  transfers('B08', 'B05', 4, '2018-02-01', '2019-12-15', 25_000, 90_000, invoice('CH'));
-  transfers('B08', 'B04', 5, '2020-05-01', '2023-05-31', 20_000, 85_000, invoice('RE'));
-  transfers(
-    'B01',
-    'B06',
-    14,
-    '2023-08-01',
-    '2025-11-30',
-    9_000,
-    48_000,
-    (i) => `Sous-traitance chantier ${i}`,
-  );
-  transfers(
-    'B04',
-    'B06',
-    8,
-    '2020-04-01',
-    '2023-06-15',
-    8_000,
-    42_000,
-    (i) => `Sous-traitance lot ${i}`,
-  );
-  transfers(
-    'B05',
-    'B06',
-    5,
-    '2018-01-10',
-    '2020-01-31',
-    7_500,
-    36_000,
-    (i) => `Sous-traitance lot ${i}`,
-  );
-  transfers(
-    'B12',
-    'B06',
-    4,
-    '2017-05-15',
-    '2017-09-15',
-    6_000,
-    22_000,
-    (i) => `Sous-traitance lot ${i}`,
-  );
-  transfers(
-    'B11',
-    'B06',
-    3,
-    '2018-06-01',
-    '2019-04-30',
-    5_000,
-    18_000,
-    (i) => `Sous-traitance lot ${i}`,
-  );
-  transfers(
-    'B06',
-    'B02',
-    9,
-    '2018-03-01',
-    '2025-11-30',
-    6_000,
-    30_000,
-    () => 'Honoraires de gestion',
-  );
-  transfers(
-    'B02',
-    'B03',
-    7,
-    '2018-06-01',
-    '2025-10-31',
-    4_000,
-    15_000,
-    () => 'Rémunération dirigeant',
-  );
-  transfers(
-    'B02',
-    'B10',
-    5,
-    '2019-01-15',
-    '2025-09-30',
-    20_000,
-    75_000,
-    (i) => `Prêt intragroupe ${i}`,
-  );
-  transfers('B01', 'B09', 3, '2024-01-15', '2025-06-30', 2_500, 9_000, () => 'Avance sur frais');
-  transfers('B03', 'B09', 2, '2022-02-01', '2024-12-20', 1_500, 5_000, () => 'Remboursement');
-
-  // Totaux reçus / envoyés par compte, comme un backend les calculerait.
-  for (const n of nodes) {
-    if (n.type !== 'COMPTE') continue;
-    const sum = (dir: 'source' | 'target') =>
-      edges
-        .filter((e) => e.type === 'VIREMENT' && e[dir] === n.id)
-        .reduce((total, e) => total + Number(e.properties['amount']), 0);
-    n.properties['totalIn'] = sum('target');
-    n.properties['totalOut'] = sum('source');
-  }
+  // Une fiche intérimaire en double d'un travailleur du scénario.
+  const twin = nodes.find((n) => n.id === 'H0777')!;
+  Object.assign(twin.properties, { lastName: 'CARVALHO', firstName: 'Rui', birthYear: 1989 });
+  node('D02', ['DuplicatePersonGroup'], {
+    label: 'DOUBLON CARVALHO RUI',
+    criterion: 'Même nom, même année de naissance',
+    records: 2,
+  });
+  link('DOUBLON', W(11), 'D02', { similarity: 'Nom et année de naissance identiques' });
+  link('DOUBLON', 'H0777', 'D02', { similarity: 'Nom et année de naissance identiques' });
 
   return { nodes, edges };
 }

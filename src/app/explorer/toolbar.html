@@ -1,0 +1,172 @@
+<div class="bar" role="toolbar" aria-label="Outils de la visualisation">
+  <button
+    type="button"
+    class="tb"
+    [class.on]="menu() === 'main'"
+    (click)="toggleMenu('main')"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menu() === 'main'"
+    title="Menu de la visualisation"
+  >
+    <app-icon [path]="icons.menu" />
+    <span class="sr-only">Menu de la visualisation</span>
+  </button>
+  <button type="button" class="tb" [disabled]="!service.canUndo()" (click)="service.undo()" title="Annuler (Ctrl+Z)">
+    <app-icon [path]="icons.undo" />
+    <span class="sr-only">Annuler</span>
+  </button>
+  <button type="button" class="tb" [disabled]="!service.canRedo()" (click)="service.redo()" title="Rétablir (Ctrl+Maj+Z)">
+    <app-icon [path]="icons.redo" />
+    <span class="sr-only">Rétablir</span>
+  </button>
+  <button type="button" class="tb" disabled title="Requêtes : hors du périmètre du POC">
+    <app-icon [path]="icons.queries" />
+    <span class="sr-only">Requêtes (hors POC)</span>
+  </button>
+  <button
+    type="button"
+    class="tb"
+    [class.on]="menu() === 'more'"
+    (click)="toggleMenu('more')"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menu() === 'more'"
+    title="Plus d'actions"
+  >
+    <app-icon [path]="icons.more" />
+    <span class="sr-only">Plus d'actions</span>
+  </button>
+</div>
+
+@if (menu() === 'main') {
+  <div class="lk-menu drop" role="menu" aria-label="Menu de la visualisation">
+    <button type="button" role="menuitem" class="lk-item" (click)="run(service.loadInitialGraph.bind(service))">
+      <app-icon [path]="icons.reload" />
+      <span class="label">Recharger l'exemple</span>
+    </button>
+    <button type="button" role="menuitem" class="lk-item" (click)="run(service.emptyGraph.bind(service))">
+      <app-icon [path]="icons.clear" />
+      <span class="label">Vider le graphe</span>
+    </button>
+    <div class="lk-sep"></div>
+    <button type="button" role="menuitem" class="lk-item" (click)="run(service.exportPng.bind(service))">
+      <app-icon [path]="icons.image" />
+      <span class="label">Exporter en PNG</span>
+    </button>
+    <button type="button" role="menuitem" class="lk-item" (click)="run(service.fitTo.bind(service, undefined, 60, true))">
+      <app-icon [path]="icons.fit" />
+      <span class="label">Ajuster à l'écran</span>
+    </button>
+  </div>
+}
+
+@if (menu() === 'more' && (!compact || !sub())) {
+  <div class="lk-menu drop more" role="menu" aria-label="Plus d'actions">
+    <button
+      type="button"
+      role="menuitem"
+      class="lk-item"
+      aria-haspopup="menu"
+      [class.open]="sub() === 'select'"
+      (mouseenter)="hoverSub('select')"
+      (click)="openSub('select')"
+    >
+      <app-icon [path]="icons.select" />
+      <span class="label">Sélectionner</span>
+      <app-icon class="chevron" [path]="icons.chevron" />
+    </button>
+    <button type="button" role="menuitem" class="lk-item" (mouseenter)="hoverSub(null)" (click)="run(service.invertSelection.bind(service))">
+      <app-icon [path]="icons.invert" />
+      <span class="label">Inverser la sélection</span>
+    </button>
+    <button type="button" role="menuitem" class="lk-item" (mouseenter)="hoverSub(null)" (click)="run(service.toggleLasso.bind(service, true))">
+      <app-icon [path]="icons.lasso" />
+      <span class="label">Lasso</span>
+    </button>
+    <button
+      type="button"
+      role="menuitem"
+      class="lk-item"
+      [disabled]="!service.filteredNodeCount()"
+      (mouseenter)="hoverSub(null)"
+      (click)="run(service.removeFiltered.bind(service))"
+    >
+      <app-icon [path]="icons.removeFiltered" />
+      <span class="label">Retirer les éléments filtrés</span>
+    </button>
+    <div class="lk-sep"></div>
+    <button type="button" role="menuitem" class="lk-item" (mouseenter)="hoverSub(null)" (click)="layout(service.layoutName())">
+      <app-icon [path]="icons.refresh" />
+      <span class="label">Réorganiser</span>
+    </button>
+    <button
+      type="button"
+      role="menuitem"
+      class="lk-item"
+      aria-haspopup="menu"
+      [class.open]="sub() === 'layout'"
+      (mouseenter)="hoverSub('layout')"
+      (click)="openSub('layout')"
+    >
+      <app-icon [path]="icons.settings" />
+      <span class="label">Paramètres de disposition</span>
+      <app-icon class="chevron" [path]="icons.chevron" />
+    </button>
+    <div class="lk-sep"></div>
+    <button type="button" role="menuitem" class="lk-item" disabled (mouseenter)="hoverSub(null)" title="Requêtes : hors du périmètre du POC">
+      <app-icon [path]="icons.queries" />
+      <span class="label">Requêtes</span>
+      <app-icon class="chevron" [path]="icons.chevron" />
+    </button>
+  </div>
+}
+
+@if (menu() === 'more' && sub() === 'select') {
+  <div class="lk-menu drop side" role="menu" aria-label="Sélectionner">
+    @if (compact) {
+      <button type="button" class="lk-item back" (click)="sub.set(null)">
+        <span class="label">‹ Sélectionner</span>
+      </button>
+      <div class="lk-sep"></div>
+    }
+    <button type="button" role="menuitem" class="lk-item" (click)="run(service.selectAllNodes.bind(service))">
+      <span class="label">Tous les nœuds</span>
+      <span class="lk-count plain">{{ counts().all }}</span>
+    </button>
+    <button type="button" role="menuitem" class="lk-item" [disabled]="!counts().leaves" (click)="run(service.selectLeaves.bind(service))">
+      <span class="label">Nœuds feuilles</span>
+      <span class="lk-count plain">{{ counts().leaves }}</span>
+    </button>
+    <button type="button" role="menuitem" class="lk-item" [disabled]="!counts().isolated" (click)="run(service.selectIsolated.bind(service))">
+      <span class="label">Nœuds isolés</span>
+      <span class="lk-count plain">{{ counts().isolated }}</span>
+    </button>
+    @if (counts().categories.length) {
+      <p class="lk-group">Catégories de nœuds</p>
+      @for (c of counts().categories; track c.key) {
+        <button type="button" role="menuitem" class="lk-item" (click)="selectCategory(c.key)">
+          <span class="label"><span class="lk-chip" [style.background]="c.color" [style.color]="textOn(c.color)">{{ c.label }}</span></span>
+          <span class="lk-count plain">{{ c.count }}</span>
+        </button>
+      }
+    }
+  </div>
+}
+
+@if (menu() === 'more' && sub() === 'layout') {
+  <div class="lk-menu drop side layouts" role="menu" aria-label="Paramètres de disposition">
+    @if (compact) {
+      <button type="button" class="lk-item back" (click)="sub.set(null)">
+        <span class="label">‹ Paramètres de disposition</span>
+      </button>
+      <div class="lk-sep"></div>
+    }
+    @for (l of layouts; track l.value) {
+      <button type="button" role="menuitemradio" class="lk-item" [attr.aria-checked]="service.layoutName() === l.value" (click)="layout(l.value)">
+        <span class="label">{{ l.label }}</span>
+        @if (service.layoutName() === l.value) {
+          <app-icon [path]="icons.check" />
+        }
+      </button>
+    }
+  </div>
+}

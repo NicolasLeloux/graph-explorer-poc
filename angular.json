@@ -50,7 +50,7 @@
               }
             ],
             "styles": [
-              "node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css",
+              "node_modules/@fontsource-variable/roboto/index.css",
               "src/styles.css"
             ],
             "allowedCommonJsDependencies": [

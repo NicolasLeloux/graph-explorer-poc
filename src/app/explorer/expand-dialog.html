@@ -1,0 +1,63 @@
+@if (state(); as s) {
+  <div class="scrim" (click)="cancel()"></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="expand-title">
+    <header>
+      <h2 id="expand-title">Étendre {{ s.title }}</h2>
+      <p>{{ plural(s.hidden, 'voisin pas encore affiché', 'voisins pas encore affichés') }}</p>
+    </header>
+
+    <div class="body">
+      <fieldset>
+        <legend>Catégories de voisins</legend>
+        @for (c of s.categories; track c.key) {
+          <label class="check">
+            <input type="checkbox" [checked]="categories().has(c.key)" (change)="toggle('categories', c.key)" />
+            <span class="lk-chip" [style.background]="c.color" [style.color]="textOn(c.color)">{{ c.label }}</span>
+            <span class="num">{{ formatNumber(c.count) }}</span>
+          </label>
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend>Relations à suivre</legend>
+        @for (t of s.edgeTypes; track t.key) {
+          <label class="check">
+            <input type="checkbox" [checked]="edgeTypes().has(t.key)" (change)="toggle('edgeTypes', t.key)" />
+            <span class="line" [style.background]="t.color"></span>
+            <span class="name">{{ t.label }}</span>
+            <span class="num">{{ formatNumber(t.count) }}</span>
+          </label>
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend>Nombre de voisins à afficher</legend>
+        <div class="limits">
+          @for (l of [100, 500, 0]; track l) {
+            <label class="radio">
+              <input type="radio" name="limit" [checked]="limit() === l" (change)="limit.set($any(l))" />
+              <span>{{ limitLabel($any(l), s.hidden) }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      @if (heavy()) {
+        <p class="warn">
+          <app-icon [path]="warning" [size]="18" />
+          <span>
+            Afficher {{ formatNumber(estimate()) }} nœuds d'un coup ralentit l'affichage, surtout sur mobile. Les nouveaux
+            voisins sont posés en disque autour du nœud, sans disposition par forces.
+          </span>
+        </p>
+      }
+    </div>
+
+    <footer>
+      <button type="button" class="btn" (click)="cancel()">Annuler</button>
+      <button type="button" class="btn primary" [disabled]="nothing()" (click)="confirm()">
+        Étendre ({{ formatNumber(estimate()) }})
+      </button>
+    </footer>
+  </div>
+}
