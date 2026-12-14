@@ -231,8 +231,16 @@ export class GraphExplorerService {
     this.cy = undefined;
   }
 
+  /** Quand la zone change de taille (ouverture du panneau), le centre de la vue reste en place. */
   resize(): void {
-    this.cy?.resize();
+    const cy = this.cy;
+    if (!cy) return;
+    const w = cy.width();
+    const h = cy.height();
+    cy.resize();
+    const dw = cy.width() - w;
+    const dh = cy.height() - h;
+    if (w && h && (dw || dh)) cy.panBy({ x: dw / 2, y: dh / 2 });
   }
 
   setLeftInset(px: number): void {
